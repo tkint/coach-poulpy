@@ -9,6 +9,7 @@ struct ExerciseInfoSheet: View {
     let graph: AppGraph
     let slug: String
     var adding = true
+    var swapping = false
     var closeLabel: LocalizedStringKey? = "exercise.backToStep"
     let onAction: (String) -> Void
     @Environment(\.dismiss) private var dismiss
@@ -77,7 +78,11 @@ struct ExerciseInfoSheet: View {
                 Button { onAction(detail.slug) } label: {
                     Group {
                         if adding {
-                            Label("exercise.addHere", lucide: .plus)
+                            if swapping {
+                                Label("exercise.swapHere", lucide: .arrowLeftRight)
+                            } else {
+                                Label("exercise.addHere", lucide: .plus)
+                            }
                         } else if let closeLabel {
                             Text(closeLabel)
                         }

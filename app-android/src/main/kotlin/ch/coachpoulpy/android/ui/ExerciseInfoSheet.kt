@@ -43,7 +43,7 @@ import ch.coachpoulpy.shared.AppGraph
 /**
  * What the builder shows of an exercise: its muscles and equipment, the body map with the muscles it works lit on
  * the person's figure, the steps, and one button ([onAction]). From the picker the button is "Add to the workout"
- * ([adding]), which goes on to the add sheet; from a step's sheet it is "Back to the step" ([closeLabel]). From the workout page
+ * ([adding]), which goes on to the add sheet, or "Swap for this exercise" when [swapping]; from a step's sheet it is "Back to the step" ([closeLabel]). From the workout page
  * ([closeLabel] null) there is no button: the sheet opens partly over a scrim, closes with the cross at its top, and
  * drags up for the rest (`workout-page-exercise-details` mockups). The others open in full so the figure and the steps are in view.
  */
@@ -56,6 +56,7 @@ fun ExerciseInfoSheet(
     onAction: (String) -> Unit,
     onDismiss: () -> Unit,
     adding: Boolean = true,
+    swapping: Boolean = false,
     @StringRes closeLabel: Int? = R.string.exercise_backToStep,
 ) {
     // From the picker the sheet can move along the exercise's variations; [current] is the one shown and added.
@@ -132,10 +133,10 @@ fun ExerciseInfoSheet(
                 Box(Modifier.navigationBarsPadding().padding(start = PoulpySpace.lg, end = PoulpySpace.lg, top = 12.dp, bottom = 16.dp)) {
                     PoulpyButton(onClick = { onAction(detail.slug) }, size = PoulpyButtonSize.Lg, modifier = Modifier.fillMaxWidth()) {
                         if (adding) {
-                            Icon(Lucide.Plus, contentDescription = null)
+                            Icon(if (swapping) Lucide.ArrowLeftRight else Lucide.Plus, contentDescription = null)
                         }
                         Text(
-                            stringResource(if (adding || closeLabel == null) R.string.exercise_addHere else closeLabel),
+                            stringResource(if (swapping) R.string.exercise_swapHere else if (adding || closeLabel == null) R.string.exercise_addHere else closeLabel),
                             modifier = Modifier.padding(start = if (adding) 8.dp else 0.dp),
                         )
                     }

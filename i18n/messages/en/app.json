@@ -149,6 +149,7 @@
     "variationsA11y": "Variations, {position}, easiest first",
     "add": "Add to a workout",
     "addHere": "Add to the workout",
+    "swapHere": "Swap for this exercise",
     "backToStep": "Back to the step",
     "details": "Details of {name}",
     "addNamed": "Add {name}"

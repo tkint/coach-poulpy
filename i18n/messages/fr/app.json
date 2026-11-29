@@ -149,6 +149,7 @@
     "variationsA11y": "Variantes, {position}, de la plus facile à la plus difficile",
     "add": "Ajouter à une séance",
     "addHere": "Ajouter à la séance",
+    "swapHere": "Remplacer par cet exercice",
     "backToStep": "Retour à l’étape",
     "details": "Détails de {name}",
     "addNamed": "Ajouter {name}"

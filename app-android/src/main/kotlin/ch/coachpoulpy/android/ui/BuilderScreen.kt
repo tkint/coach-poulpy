@@ -166,6 +166,7 @@ fun BuilderScreen(graph: AppGraph, language: String, workoutId: String?, onClose
                 graph, language, slug,
                 onAction = { model.startSwap(key, it); previewing = null },
                 onDismiss = { previewing = null },
+                swapping = true,
             )
         }
         return

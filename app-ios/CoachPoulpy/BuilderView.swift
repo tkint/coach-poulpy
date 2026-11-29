@@ -123,7 +123,7 @@ struct BuilderView: View {
                         }
                     }
                     .sheet(item: $previewing) { preview in
-                        ExerciseInfoSheet(graph: graph, slug: preview.slug, onAction: { slug in
+                        ExerciseInfoSheet(graph: graph, slug: preview.slug, swapping: true, onAction: { slug in
                             if let key = swapping { model.startSwap(key: key, slug: slug) }
                             previewing = nil
                         })
