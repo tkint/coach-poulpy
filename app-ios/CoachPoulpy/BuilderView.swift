@@ -479,7 +479,7 @@ private struct StepSheet: View {
         ScrollView {
             VStack(spacing: 14) {
                 EntryCard(model: model, row: row, roleOptions: model.roleOptions, format: format,
-                          title: swap.map { L("builder.swapTitle %@", row.name) },
+                          title: swap.map { _ in L("builder.swapTitle %@", row.name) },
                           subtitle: swap.map { L("builder.swapReplaces %@ %@", $0.replaces, row.place) },
                           onDetails: { detailing = PreviewTarget(slug: row.slug) })
                     .id(row.key)
