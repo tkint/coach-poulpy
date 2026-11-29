@@ -13,6 +13,7 @@ enum Lucide: String, CaseIterable {
     case armchair = "LucideArmchair"
     case arrowDown = "LucideArrowDown"
     case arrowLeft = "LucideArrowLeft"
+    case arrowLeftRight = "LucideArrowLeftRight"
     case arrowUp = "LucideArrowUp"
     case award = "LucideAward"
     case ban = "LucideBan"

@@ -22,6 +22,7 @@ object Lucide {
     val Armchair: ImageVector by lazy { lucideIcon("armchair", "M 19 9 V 6 a 2 2 0 0 0 -2 -2 H 7 a 2 2 0 0 0 -2 2 v 3", "M 3 16 a 2 2 0 0 0 2 2 h 14 a 2 2 0 0 0 2 -2 v -5 a 2 2 0 0 0 -4 0 v 1.5 a .5 .5 0 0 1 -.5 .5 h -9 a .5 .5 0 0 1 -.5 -.5 V 11 a 2 2 0 0 0 -4 0 z", "M 5 18 v 2", "M 19 18 v 2") }
     val ArrowDown: ImageVector by lazy { lucideIcon("arrow-down", "M 12 5 v 14", "m 19 12 -7 7 -7 -7") }
     val ArrowLeft: ImageVector by lazy { lucideIcon("arrow-left", "m 12 19 -7 -7 7 -7", "M 19 12 H 5") }
+    val ArrowLeftRight: ImageVector by lazy { lucideIcon("arrow-left-right", "M 8 3 4 7 l 4 4", "M 4 7 h 16", "m 16 21 4 -4 -4 -4", "M 20 17 H 4") }
     val ArrowUp: ImageVector by lazy { lucideIcon("arrow-up", "m 5 12 7 -7 7 7", "M 12 19 V 5") }
     val Award: ImageVector by lazy { lucideIcon("award", "m 15.477 12.89 1.515 8.526 a .5 .5 0 0 1 -.81 .47 l -3.58 -2.687 a 1 1 0 0 0 -1.197 0 l -3.586 2.686 a .5 .5 0 0 1 -.81 -.469 l 1.514 -8.526", "M 6 8 A 6 6 0 1 0 18 8 A 6 6 0 1 0 6 8 Z") }
     val Ban: ImageVector by lazy { lucideIcon("ban", "M 2 12 A 10 10 0 1 0 22 12 A 10 10 0 1 0 2 12 Z", "M 4.929 4.929 19.07 19.071") }

@@ -11,6 +11,8 @@ struct BuilderView: View {
     @State private var countingRepeat: String?
     /// The exercise whose details are open over the picker; nil when none.
     @State private var previewing: PreviewTarget?
+    /// The step whose exercise is being swapped: the picker first, then the step's sheet; nil when none.
+    @State private var swapping: String?
     @State private var changingFormat = false
     /// The switch waiting for "Follow the new format" or "Keep the order"; nil when none.
     @State private var askingOrder: FormatChange?
@@ -112,6 +114,36 @@ struct BuilderView: View {
                     model.changeFormat(format: change.format, how: choice)
                     askingOrder = nil
                 }, onClose: { askingOrder = nil })
+            }
+            .sheet(isPresented: Binding(get: { swapping != nil }, set: { if !$0 { model.cancelSwap(); swapping = nil } })) {
+                NavigationStack {
+                    ExerciseList(graph: graph, withRecent: true) { row in
+                        PickerRowView(row: row, onOpen: { previewing = PreviewTarget(slug: row.slug) }) {
+                            if let key = swapping { model.startSwap(key: key, slug: row.slug) }
+                        }
+                    }
+                    .sheet(item: $previewing) { preview in
+                        ExerciseInfoSheet(graph: graph, slug: preview.slug, onAction: { slug in
+                            if let key = swapping { model.startSwap(key: key, slug: slug) }
+                            previewing = nil
+                        })
+                    }
+                    .navigationTitle("builder.pickTitle")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("action.cancel") { swapping = nil }
+                        }
+                    }
+                }
+                .sheet(isPresented: Binding(get: { state.swap != nil }, set: { if !$0 { model.cancelSwap(); swapping = nil } })) {
+                    if let swapped = state.swap {
+                        StepSheet(
+                            graph: graph, model: model, row: swapped, format: state.format,
+                            swap: StepSwap(replaces: state.rows.first { $0.key == swapped.key }?.name ?? "") { model.cancelSwap(); swapping = nil }
+                        ) { model.confirmSwap(); swapping = nil }
+                    }
+                }
             }
             .sheet(item: $picking) { target in
                 NavigationStack {
@@ -258,6 +290,7 @@ struct BuilderView: View {
     private func stepMenu(_ row: BuilderRow) -> some View {
         Menu {
             Button { editing = row.key } label: { Label("builder.edit", lucide: .pencil) }
+            if !row.isRest { Button { swapping = row.key } label: { Label("builder.swapExercise", lucide: .arrowLeftRight) } }
             Button { model.duplicate(key: row.key) } label: { Label("builder.duplicate", lucide: .copy) }
             if row.canMoveUp { Button { move(row.key, by: -1) } label: { Label("builder.moveUp", lucide: .arrowUp) } }
             if row.canMoveDown { Button { move(row.key, by: 1) } label: { Label("builder.moveDown", lucide: .arrowDown) } }
@@ -427,31 +460,64 @@ private struct StepSheet: View {
     let model: BuilderModel
     let row: BuilderRow
     let format: WorkoutFormat?
+    /// Set when the sheet swaps the step's exercise: it then ends in Cancel and Swap, and Swap is [onDone].
+    var swap: StepSwap?
     let onDone: () -> Void
     /// The exercise whose details are open over this sheet; nil when none.
     @State private var detailing: PreviewTarget?
+
+    init(graph: AppGraph, model: BuilderModel, row: BuilderRow, format: WorkoutFormat?, swap: StepSwap? = nil, onDone: @escaping () -> Void) {
+        self.graph = graph
+        self.model = model
+        self.row = row
+        self.format = format
+        self.swap = swap
+        self.onDone = onDone
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
                 EntryCard(model: model, row: row, roleOptions: model.roleOptions, format: format,
+                          title: swap.map { L("builder.swapTitle %@", row.name) },
+                          subtitle: swap.map { L("builder.swapReplaces %@ %@", $0.replaces, row.place) },
                           onDetails: { detailing = PreviewTarget(slug: row.slug) })
                     .id(row.key)
-                Button(action: onDone) {
-                    Text("action.done")
-                        .frame(maxWidth: .infinity)
+                if let swap {
+                    HStack(spacing: 8) {
+                        Button(action: swap.onCancel) {
+                            Text("action.cancel").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(PoulpyButtonStyle(.secondary, size: .lg))
+                        Button(action: onDone) {
+                            Text("builder.swap").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(PoulpyButtonStyle(.primary, size: .lg))
+                    }
+                } else {
+                    Button(action: onDone) {
+                        Text("action.done")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(PoulpyButtonStyle(.primary, size: .lg))
                 }
-                .buttonStyle(PoulpyButtonStyle(.primary, size: .lg))
             }
             .padding(20)
         }
         .background(PoulpyColor.background)
         // Opens fully, so every field shows without dragging the sheet up.
         .presentationDetents([.large])
+        // Closing a swap's sheet any way but its Swap button cancels the swap (the presenting binding does it).
         .sheet(item: $detailing) { detail in
             ExerciseInfoSheet(graph: graph, slug: detail.slug, adding: false, onAction: { _ in detailing = nil })
         }
     }
+}
+
+/// What a step sheet shows when it swaps the step's exercise: the name it replaces, and how to cancel.
+private struct StepSwap {
+    let replaces: String
+    let onCancel: () -> Void
 }
 
 /// A step of the workout, open in its sheet: where it is, what the step is for, then reps and weight for an
@@ -462,16 +528,21 @@ private struct EntryCard: View {
     let row: BuilderRow
     let roleOptions: [StepRoleOption]
     let format: WorkoutFormat?
+    /// The title and the line under it when they are not the step's own name and place, as in a swap.
+    var title: String?
+    var subtitle: String?
     /// Opens the exercise's details.
     var onDetails: (() -> Void)?
     @State private var weight: String
     @State private var editing: TargetField?
 
-    init(model: BuilderModel, row: BuilderRow, roleOptions: [StepRoleOption], format: WorkoutFormat? = nil, onDetails: (() -> Void)? = nil) {
+    init(model: BuilderModel, row: BuilderRow, roleOptions: [StepRoleOption], format: WorkoutFormat? = nil, title: String? = nil, subtitle: String? = nil, onDetails: (() -> Void)? = nil) {
         self.model = model
         self.row = row
         self.roleOptions = roleOptions
         self.format = format
+        self.title = title
+        self.subtitle = subtitle
         self.onDetails = onDetails
         _weight = State(initialValue: row.weight)
     }
@@ -481,8 +552,8 @@ private struct EntryCard: View {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
                     if let role = row.roleLabel { RoleTag(label: role, recover: row.role == .recover) }
-                    Text(row.name).font(.custom(PoulpyFontFace.baloo2Bold, size: 19, relativeTo: .headline))
-                    Text(row.place).font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                    Text(title ?? row.name).font(.custom(PoulpyFontFace.baloo2Bold, size: 19, relativeTo: .headline))
+                    Text(subtitle ?? row.place).font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
                     if row.isRest {
                         Text(row.summary).font(.poulpy(.subheadline)).monospacedDigit().foregroundStyle(PoulpyColor.onSurfaceVariant)
                     }

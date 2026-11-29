@@ -115,6 +115,8 @@ fun BuilderScreen(graph: AppGraph, language: String, workoutId: String?, onClose
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
     // The exercise whose details are open over the step's sheet; null when none.
     var detailing by rememberSaveable { mutableStateOf<String?>(null) }
+    // The step whose exercise is being swapped: the picker first, then the step's sheet; null when none.
+    var swapping by rememberSaveable { mutableStateOf<String?>(null) }
     var changingFormat by rememberSaveable { mutableStateOf(false) }
     // The switch waiting for "Follow the new format" or "Keep the order"; null when none.
     var askingOrder by remember { mutableStateOf<FormatChange?>(null) }
@@ -139,6 +141,30 @@ fun BuilderScreen(graph: AppGraph, language: String, workoutId: String?, onClose
             ExerciseInfoSheet(
                 graph, language, slug,
                 onAction = { model.add(it, part, pickingRepeat); previewing = null; pickingPart = null; pickingRepeat = null },
+                onDismiss = { previewing = null },
+            )
+        }
+        return
+    }
+
+    swapping?.takeIf { state.swap == null }?.let { key ->
+        BackHandler { swapping = null }
+        Scaffold { padding ->
+            Column(Modifier.padding(padding).fillMaxSize()) {
+                AppBar(stringResource(R.string.builder_pickTitle), leading = { BackButton(onBack = { swapping = null }) })
+                ExerciseList(
+                    graph, language,
+                    onPick = { model.startSwap(key, it) },
+                    modifier = Modifier.weight(1f),
+                    adding = true,
+                    onOpen = { previewing = it },
+                )
+            }
+        }
+        previewing?.let { slug ->
+            ExerciseInfoSheet(
+                graph, language, slug,
+                onAction = { model.startSwap(key, it); previewing = null },
                 onDismiss = { previewing = null },
             )
         }
@@ -177,7 +203,7 @@ fun BuilderScreen(graph: AppGraph, language: String, workoutId: String?, onClose
                 state.parts.forEach { part ->
                     item(key = "part-${part.key}") {
                         Box(Modifier.padding(bottom = 8.dp)) {
-                            BuilderPartBlock(model, part, onPick = { repeatKey -> pickingPart = part.key; pickingRepeat = repeatKey }, onEdit = { editing = it }, onCount = { countingRepeat = it })
+                            BuilderPartBlock(model, part, onPick = { repeatKey -> pickingPart = part.key; pickingRepeat = repeatKey }, onEdit = { editing = it }, onSwap = { swapping = it }, onCount = { countingRepeat = it })
                         }
                     }
                 }
@@ -206,6 +232,15 @@ fun BuilderScreen(graph: AppGraph, language: String, workoutId: String?, onClose
     }
     state.rows.firstOrNull { it.key == editing }?.let { row ->
         StepSheet(model, row, state.format, onDone = { editing = null }, onDetails = { detailing = row.slug })
+    }
+    state.swap?.let { swapped ->
+        val replaced = state.rows.firstOrNull { it.key == swapped.key }?.name.orEmpty()
+        StepSheet(
+            model, swapped, state.format,
+            onDone = { model.confirmSwap(); swapping = null },
+            onDetails = { detailing = swapped.slug },
+            swap = StepSwap(replaced, onCancel = { model.cancelSwap(); swapping = null }),
+        )
     }
     detailing?.let { slug ->
         ExerciseInfoSheet(graph, language, slug, onAction = { detailing = null }, onDismiss = { detailing = null }, adding = false)
@@ -265,7 +300,7 @@ private fun FormatLine(format: WorkoutFormat, label: String, onClick: () -> Unit
  * and while it is empty one line that opens the exercise list. The warm-up and the cool down are optional.
  */
 @Composable
-private fun BuilderPartBlock(model: BuilderModel, part: BuilderPart, onPick: (String?) -> Unit, onEdit: (String) -> Unit, onCount: (String) -> Unit) {
+private fun BuilderPartBlock(model: BuilderModel, part: BuilderPart, onPick: (String?) -> Unit, onEdit: (String) -> Unit, onSwap: (String) -> Unit, onCount: (String) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val empty = part.steps.isEmpty()
     PartBlock(
@@ -299,9 +334,9 @@ private fun BuilderPartBlock(model: BuilderModel, part: BuilderPart, onPick: (St
                     val row = step.row
                     val repeat = step.repeatGroup
                     if (row != null) {
-                        StepRow(model, row, onEdit = { onEdit(row.key) })
+                        StepRow(model, row, onEdit = { onEdit(row.key) }, onSwap = { onSwap(row.key) })
                     } else if (repeat != null) {
-                        RepeatBlock(model, part, repeat, onEdit, onPick = { onPick(repeat.key) }, onCount = { onCount(repeat.key) })
+                        RepeatBlock(model, part, repeat, onEdit, onSwap, onPick = { onPick(repeat.key) }, onCount = { onCount(repeat.key) })
                     }
                 }
             }
@@ -346,7 +381,7 @@ private fun PartAddButton(label: String, iconSize: Dp, onExercise: () -> Unit, o
  * as rows. An empty repeat says so in one line that opens the exercise list, like an empty block.
  */
 @Composable
-private fun RepeatBlock(model: BuilderModel, part: BuilderPart, repeat: BuilderRepeat, onEdit: (String) -> Unit, onPick: () -> Unit, onCount: () -> Unit) {
+private fun RepeatBlock(model: BuilderModel, part: BuilderPart, repeat: BuilderRepeat, onEdit: (String) -> Unit, onSwap: (String) -> Unit, onPick: () -> Unit, onCount: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier
@@ -396,7 +431,7 @@ private fun RepeatBlock(model: BuilderModel, part: BuilderPart, repeat: BuilderR
                     .padding(vertical = 13.dp),
             )
         }
-        repeat.rows.forEach { child -> StepRow(model, child, onEdit = { onEdit(child.key) }, inRepeat = true) }
+        repeat.rows.forEach { child -> StepRow(model, child, onEdit = { onEdit(child.key) }, onSwap = { onSwap(child.key) }, inRepeat = true) }
     }
 }
 
@@ -482,7 +517,7 @@ private fun BoxField(
  * and what it asks for. A tap edits it in a sheet; the ⋮ menu has the rest. Inside a repeat the row sits on a card.
  */
 @Composable
-private fun StepRow(model: BuilderModel, row: BuilderRow, onEdit: () -> Unit, inRepeat: Boolean = false) {
+private fun StepRow(model: BuilderModel, row: BuilderRow, onEdit: () -> Unit, onSwap: () -> Unit, inRepeat: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier
@@ -517,6 +552,7 @@ private fun StepRow(model: BuilderModel, row: BuilderRow, onEdit: () -> Unit, in
         ActionsMenu(
             description = stringResource(R.string.builder_moreActions, row.name),
             onEdit = onEdit,
+            onSwap = if (row.isRest) null else onSwap,
             onDuplicate = { model.duplicate(row.key) },
             onMoveUp = if (row.canMoveUp) ({ model.moveUp(row.key) }) else null,
             onMoveDown = if (row.canMoveDown) ({ model.moveDown(row.key) }) else null,
@@ -534,10 +570,11 @@ private fun StepRow(model: BuilderModel, row: BuilderRow, onEdit: () -> Unit, in
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StepSheet(model: BuilderModel, row: BuilderRow, format: WorkoutFormat?, onDone: () -> Unit, onDetails: () -> Unit) {
+private fun StepSheet(model: BuilderModel, row: BuilderRow, format: WorkoutFormat?, onDone: () -> Unit, onDetails: () -> Unit, swap: StepSwap? = null) {
     val colors = MaterialTheme.colorScheme
     // Opens fully, so every field shows without dragging the sheet up.
-    ModalBottomSheet(onDismissRequest = onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surface) {
+    // Closing a swap's sheet any way but its Swap button cancels the swap.
+    ModalBottomSheet(onDismissRequest = swap?.onCancel ?: onDone, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surface) {
         Column(
             Modifier.padding(horizontal = PoulpySpace.lg).padding(bottom = 24.dp).navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -545,7 +582,11 @@ private fun StepSheet(model: BuilderModel, row: BuilderRow, format: WorkoutForma
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     row.roleLabel?.let { RoleTag(it, row.role) }
-                    SheetTitle(row.name, row.place)
+                    if (swap != null) {
+                        SheetTitle(stringResource(R.string.builder_swapTitle, row.name), stringResource(R.string.builder_swapReplaces, swap.replaces, row.place))
+                    } else {
+                        SheetTitle(row.name, row.place)
+                    }
                 }
                 if (!row.isRest) {
                     PoulpyButton(onClick = onDetails, kind = PoulpyButtonKind.Tonal) {
@@ -596,12 +637,26 @@ private fun StepSheet(model: BuilderModel, row: BuilderRow, format: WorkoutForma
                     }
                 }
             }
-            PoulpyButton(onClick = onDone, size = PoulpyButtonSize.Lg, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.action_done))
+            if (swap != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PoulpyButton(onClick = swap.onCancel, kind = PoulpyButtonKind.Secondary, size = PoulpyButtonSize.Lg, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
+                    PoulpyButton(onClick = onDone, size = PoulpyButtonSize.Lg, modifier = Modifier.weight(1f)) {
+                        Text(stringResource(R.string.builder_swap))
+                    }
+                }
+            } else {
+                PoulpyButton(onClick = onDone, size = PoulpyButtonSize.Lg, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.action_done))
+                }
             }
         }
     }
 }
+
+/** What a step sheet shows when it swaps the step's exercise: the name it replaces, and how to cancel. */
+private class StepSwap(val replaces: String, val onCancel: () -> Unit)
 
 /** The small tag on a step's name line: "RECOVER". */
 @Composable
@@ -627,6 +682,7 @@ private fun ActionsMenu(
     onDuplicate: () -> Unit,
     onRemove: () -> Unit,
     onEdit: (() -> Unit)? = null,
+    onSwap: (() -> Unit)? = null,
     onEditRepeats: (() -> Unit)? = null,
     onAddExercise: (() -> Unit)? = null,
     onAddRest: (() -> Unit)? = null,
@@ -644,6 +700,7 @@ private fun ActionsMenu(
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             onEdit?.let { MenuLine(stringResource(R.string.builder_edit), Lucide.Pencil) { expanded = false; it() } }
+            onSwap?.let { MenuLine(stringResource(R.string.builder_swapExercise), Lucide.ArrowLeftRight) { expanded = false; it() } }
             onEditRepeats?.let {
                 MenuLine(stringResource(R.string.builder_editRepeats), Lucide.Pencil) { expanded = false; it() }
                 HorizontalDivider()

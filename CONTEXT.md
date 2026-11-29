@@ -97,6 +97,10 @@ _Avoid_: Hybrid
 What an exercise step asks for: its sets, and per set a target, load, intensity, tempo and the rest before the next set, none after the last. In a circuit an exercise holds one set, and the repeat around it does the rounds.
 _Avoid_: Target (a target is one part of a prescription), plan
 
+**Swap**:
+Replacing the exercise of a step in the builder with any other catalog exercise, a variation or not. The step keeps its place, role, sets, weight and rest, and its reps or time unless the new exercise is measured another way; nothing changes until the swap is confirmed in the step sheet.
+_Avoid_: Replace, substitute
+
 ### Plans and scheduling
 
 **Plan**:
