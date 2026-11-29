@@ -575,40 +575,29 @@ private struct EntryCard: View {
             if row.isRest {
                 numberCell("builder.duration", row.restSeconds, unit: .seconds, set: { model.setRest(key: row.key, seconds: $0) },
                            less: { model.changeRest(key: row.key, steps: -1) }, more: { model.changeRest(key: row.key, steps: 1) })
-                    .padding(.trailing, 4)
             } else {
                 select("builder.step", value: roleOptions.first(where: { $0.role == row.role })?.label ?? "") {
                     ForEach(roleOptions, id: \.label) { option in
                         Button(option.label) { model.setRole(key: row.key, role: option.role) }
                     }
                 }
-                .padding(.trailing, 4)
             }
             if !row.isRest, let target = row.target {
                 targetEditor(target)
             } else if !row.isRest {
-                if row.showsSets {
-                    numberCell("builder.sets", row.sets, unit: nil, set: { model.setSets(key: row.key, sets: $0) },
-                               less: { model.setSets(key: row.key, sets: row.sets - 1) }, more: { model.setSets(key: row.key, sets: row.sets + 1) })
-                        .padding(.trailing, 4)
-                }
-                numberCell("builder.target", row.amount, unit: row.amountUnit, set: { model.setAmount(key: row.key, value: $0) },
-                           less: { model.changeAmount(key: row.key, steps: -1) }, more: { model.changeAmount(key: row.key, steps: 1) })
-                    .padding(.trailing, 4)
-                if row.showsSets && row.sets >= 2 {
-                    numberCell("builder.restBetweenSets", row.restBetweenSets, unit: .seconds, set: { model.setRestBetweenSets(key: row.key, seconds: $0) },
-                               less: { model.changeRestBetweenSets(key: row.key, steps: -1) }, more: { model.changeRestBetweenSets(key: row.key, steps: 1) })
-                        .padding(.trailing, 4)
-                }
-                if !row.isTimed {
-                    weightCell.padding(.trailing, 4)
+                let cells = setCells
+                ForEach(Array(stride(from: 0, to: cells.count, by: 2)), id: \.self) { start in
+                    HStack(spacing: 8) {
+                        cells[start]
+                        if start + 1 < cells.count { cells[start + 1] } else { Color.clear.frame(maxWidth: .infinity) }
+                    }
                 }
                 Text(LocalizedStringKey(format == .circuit ? "builder.circuitHint" : "builder.setsHint"))
                     .font(.poulpy(.caption))
                     .foregroundStyle(PoulpyColor.onSurfaceVariant)
             }
         }
-        .padding(EdgeInsets(top: 10, leading: 12, bottom: 14, trailing: 8))
+        .padding(EdgeInsets(top: 10, leading: 12, bottom: 12, trailing: 12))
         .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.lg))
         .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.lg).stroke(PoulpyColor.outline, lineWidth: 1))
     }
@@ -628,7 +617,7 @@ private struct EntryCard: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 10)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: 44)
             .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.md))
             .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.md).stroke(PoulpyColor.outline, lineWidth: 1.5))
             .contentShape(RoundedRectangle(cornerRadius: PoulpyRadius.md))
@@ -636,14 +625,39 @@ private struct EntryCard: View {
         .buttonStyle(.plain)
     }
 
-    private func cell<Content: View>(_ label: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
-        VStack(spacing: 2) {
-            Text(label).textCase(.uppercase).font(PoulpyFont.label).kerning(1).lineLimit(1).foregroundStyle(PoulpyColor.onSurfaceVariant)
-            content()
+    /// The cells of a Sets or Circuit step, two to a row: sets, reps or time, rest between sets, weight.
+    private var setCells: [AnyView] {
+        var cells: [AnyView] = []
+        if row.showsSets {
+            cells.append(AnyView(numberCell("builder.sets", row.sets, unit: nil, set: { model.setSets(key: row.key, sets: $0) },
+                                            less: { model.setSets(key: row.key, sets: row.sets - 1) }, more: { model.setSets(key: row.key, sets: row.sets + 1) })))
         }
-        .padding(6)
-        .frame(maxWidth: .infinity)
-        .background(PoulpyColor.background, in: RoundedRectangle(cornerRadius: PoulpyRadius.md))
+        cells.append(AnyView(numberCell("builder.target", row.amount, unit: row.amountUnit, set: { model.setAmount(key: row.key, value: $0) },
+                                        less: { model.changeAmount(key: row.key, steps: -1) }, more: { model.changeAmount(key: row.key, steps: 1) })))
+        if row.showsSets && row.sets >= 2 {
+            cells.append(AnyView(numberCell("builder.restBetweenSets", row.restBetweenSets, unit: .seconds, set: { model.setRestBetweenSets(key: row.key, seconds: $0) },
+                                            less: { model.changeRestBetweenSets(key: row.key, steps: -1) }, more: { model.changeRestBetweenSets(key: row.key, steps: 1) })))
+        }
+        if !row.isTimed { cells.append(AnyView(weightCell)) }
+        return cells
+    }
+
+    /// A stepper tile: a 44 pt outlined box with a square − and + at its sides and, between them, the label above the value.
+    private func tile<Content: View>(_ label: LocalizedStringKey, less: @escaping () -> Void, more: @escaping () -> Void, @ViewBuilder content: () -> Content) -> some View {
+        HStack(spacing: 4) {
+            squareStep(.minus, "builder.less", less)
+            VStack(spacing: 0) {
+                Text(label).textCase(.uppercase).font(.custom(PoulpyFontFace.nunitoExtraBold, size: 11, relativeTo: .caption2)).kerning(0.6)
+                    .lineLimit(1).minimumScaleFactor(0.7).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                content()
+            }
+            .frame(maxWidth: .infinity)
+            squareStep(.plus, "builder.more", more)
+        }
+        .padding(.horizontal, 3)
+        .frame(maxWidth: .infinity, minHeight: 44, maxHeight: 44)
+        .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.md))
+        .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.md).stroke(PoulpyColor.outline, lineWidth: 1.5))
     }
 
     /// A value between − and +; with [onValue], tapping the value opens a sheet to type it.
@@ -654,29 +668,24 @@ private struct EntryCard: View {
         more: @escaping () -> Void,
         onValue: (() -> Void)? = nil
     ) -> some View {
-        cell(label) {
-            HStack(spacing: 2) {
-                roundStep(.minus, "builder.less", less)
-                if let onValue {
-                    Button(action: onValue) { stepperValue(value, tappable: true) }
-                        .buttonStyle(.plain)
-                        .accessibilityHint(Text("builder.tapToType"))
-                } else {
-                    stepperValue(value, tappable: false)
-                }
-                roundStep(.plus, "builder.more", more)
+        tile(label, less: less, more: more) {
+            if let onValue {
+                Button(action: onValue) { stepperValue(value, tappable: true) }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(Text("builder.tapToType"))
+            } else {
+                stepperValue(value, tappable: false)
             }
         }
     }
 
     private func stepperValue(_ value: String, tappable: Bool) -> some View {
         Text(value)
-            .font(.custom(PoulpyFontFace.nunitoExtraBold, size: 22, relativeTo: .title3))
+            .font(.custom(PoulpyFontFace.nunitoExtraBold, size: 16, relativeTo: .callout))
             .monospacedDigit()
             .lineLimit(1)
             .minimumScaleFactor(0.6)
             .foregroundStyle(tappable ? PoulpyColor.primary : PoulpyColor.onSurface)
-            .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
     }
 
@@ -720,7 +729,6 @@ private struct EntryCard: View {
                 .font(.poulpy(.caption))
                 .foregroundStyle(PoulpyColor.onSurfaceVariant)
         }
-        .padding(.trailing, 4)
         .sheet(item: $editing) { field in
             if let target = row.target {
                 ValueSheet(model: model, key: row.key, target: target, field: field) { editing = nil }
@@ -728,18 +736,21 @@ private struct EntryCard: View {
         }
     }
 
-    private func roundStep(_ symbol: Lucide, _ description: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
+    /// A 30 pt square button that takes touches over 44 pt.
+    private func squareStep(_ symbol: Lucide, _ description: LocalizedStringKey, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            LucideIcon(symbol, size: 22)
+            LucideIcon(symbol, size: 16)
                 .foregroundStyle(PoulpyColor.primary)
+                .frame(width: 30, height: 30)
+                .background(PoulpyColor.surfaceVariant, in: RoundedRectangle(cornerRadius: PoulpyRadius.sm))
                 .frame(width: 44, height: 44)
-                .background(PoulpyColor.surface, in: Circle())
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(Text(description))
     }
 
-    /// A label above a number field with − and +: sets, reps, seconds or metres, typed or nudged.
+    /// A label and a number with − and +: sets, reps, seconds or metres, typed or nudged.
     private func numberCell(
         _ label: LocalizedStringKey,
         _ value: Int32,
@@ -748,16 +759,9 @@ private struct EntryCard: View {
         less: @escaping () -> Void,
         more: @escaping () -> Void
     ) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            cellLabel(label).padding(.horizontal, 4)
-            NumberEntry(onLess: less, onMore: more, lessLabel: "builder.less", moreLabel: "builder.more") {
-                StepNumberField(value: value, description: label, unit: unit.map(unitText), set: set)
-            }
+        tile(label, less: less, more: more) {
+            CompactNumber(value: value, description: label, unit: unit.map(unitText), set: set)
         }
-    }
-
-    private func cellLabel(_ key: LocalizedStringKey) -> some View {
-        Text(key).textCase(.uppercase).font(PoulpyFont.label).kerning(1).foregroundStyle(PoulpyColor.onSurfaceVariant)
     }
 
     private func unitText(_ unit: AmountUnit) -> String {
@@ -770,13 +774,56 @@ private struct EntryCard: View {
 
     /// The weight in the user's unit, typed with the decimal keyboard.
     private var weightCell: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            cellLabel("builder.weight").padding(.horizontal, 4)
-            NumberField(text: $weight, description: row.weightUnit == "lb" ? "builder.weightLb" : "builder.weightKg", unit: row.weightUnit, decimal: true)
-                .onChange(of: weight) { text in
-                    model.setWeight(key: row.key, text: text)
-                }
+        tile("builder.weight", less: { model.changeWeight(key: row.key, steps: -1) }, more: { model.changeWeight(key: row.key, steps: 1) }) {
+            HStack(spacing: 3) {
+                TextField("", text: $weight)
+                    .keyboardType(.decimalPad)
+                    .multilineTextAlignment(.trailing)
+                    .font(.custom(PoulpyFontFace.nunitoExtraBold, size: 16, relativeTo: .callout))
+                    .fixedSize()
+                    .accessibilityLabel(Text(LocalizedStringKey(row.weightUnit == "lb" ? "builder.weightLb" : "builder.weightKg")))
+                Text(row.weightUnit).font(.poulpy(.callout).weight(.bold)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+            }
+            .onChange(of: weight) { text in
+                model.setWeight(key: row.key, text: text)
+            }
+            .onChange(of: row.weight) { weight = $0 }
         }
+    }
+}
+
+/// A whole number typed inside a stepper tile; a change from outside (− and +, or a limit) rewrites the text.
+private struct CompactNumber: View {
+    let value: Int32
+    let description: LocalizedStringKey
+    let unit: String?
+    let set: (Int32) -> Void
+    @State private var text: String
+
+    init(value: Int32, description: LocalizedStringKey, unit: String?, set: @escaping (Int32) -> Void) {
+        self.value = value
+        self.description = description
+        self.unit = unit
+        self.set = set
+        _text = State(initialValue: String(value))
+    }
+
+    var body: some View {
+        HStack(spacing: 3) {
+            TextField("", text: $text)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .font(.custom(PoulpyFontFace.nunitoExtraBold, size: 16, relativeTo: .callout))
+                .fixedSize()
+                .accessibilityLabel(Text(description))
+            if let unit {
+                Text(unit).font(.poulpy(.callout).weight(.bold)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+            }
+        }
+        .onChange(of: text) { typed in
+            if let number = Int32(typed) { set(number) }
+        }
+        .onChange(of: value) { text = String($0) }
     }
 }
 

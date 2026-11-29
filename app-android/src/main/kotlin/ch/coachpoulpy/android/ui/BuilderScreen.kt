@@ -12,8 +12,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,7 +32,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -600,7 +602,7 @@ private fun StepSheet(model: BuilderModel, row: BuilderRow, format: WorkoutForma
             if (row.isRest) {
                 NumberCell(
                     stringResource(R.string.builder_duration), row.restSeconds, AmountUnit.SECONDS,
-                    { model.setRest(row.key, it) }, { model.changeRest(row.key, -1) }, { model.changeRest(row.key, 1) },
+                    { model.setRest(row.key, it) }, { model.changeRest(row.key, -1) }, { model.changeRest(row.key, 1) }, Modifier.fillMaxWidth(),
                 )
             } else {
                 PoulpySelect(
@@ -613,23 +615,37 @@ private fun StepSheet(model: BuilderModel, row: BuilderRow, format: WorkoutForma
                     TargetEditor(model, row, target)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (row.showsSets) {
-                            NumberCell(
-                                stringResource(R.string.builder_sets), row.sets, null,
-                                { model.setSets(row.key, it) }, { model.setSets(row.key, row.sets - 1) }, { model.setSets(row.key, row.sets + 1) },
-                            )
+                        val cells = buildList<@Composable (Modifier) -> Unit> {
+                            if (row.showsSets) {
+                                add { m ->
+                                    NumberCell(
+                                        stringResource(R.string.builder_sets), row.sets, null,
+                                        { model.setSets(row.key, it) }, { model.setSets(row.key, row.sets - 1) }, { model.setSets(row.key, row.sets + 1) }, m,
+                                    )
+                                }
+                            }
+                            add { m ->
+                                NumberCell(
+                                    stringResource(R.string.builder_target), row.amount, row.amountUnit,
+                                    { model.setAmount(row.key, it) }, { model.changeAmount(row.key, -1) }, { model.changeAmount(row.key, 1) }, m,
+                                )
+                            }
+                            if (row.showsSets && row.sets >= 2) {
+                                add { m ->
+                                    NumberCell(
+                                        stringResource(R.string.builder_restBetweenSets), row.restBetweenSets, AmountUnit.SECONDS,
+                                        { model.setRestBetweenSets(row.key, it) }, { model.changeRestBetweenSets(row.key, -1) }, { model.changeRestBetweenSets(row.key, 1) }, m,
+                                    )
+                                }
+                            }
+                            if (!row.isTimed) add { m -> WeightCell(model, row, m) }
                         }
-                        NumberCell(
-                            stringResource(R.string.builder_target), row.amount, row.amountUnit,
-                            { model.setAmount(row.key, it) }, { model.changeAmount(row.key, -1) }, { model.changeAmount(row.key, 1) },
-                        )
-                        if (row.showsSets && row.sets >= 2) {
-                            NumberCell(
-                                stringResource(R.string.builder_restBetweenSets), row.restBetweenSets, AmountUnit.SECONDS,
-                                { model.setRestBetweenSets(row.key, it) }, { model.changeRestBetweenSets(row.key, -1) }, { model.changeRestBetweenSets(row.key, 1) },
-                            )
+                        cells.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                pair.forEach { cell -> cell(Modifier.weight(1f)) }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
-                        if (!row.isTimed) WeightCell(model, row)
                         Text(
                             stringResource(if (format == WorkoutFormat.CIRCUIT) R.string.builder_circuitHint else R.string.builder_setsHint),
                             style = MaterialTheme.typography.bodySmall,
@@ -743,7 +759,7 @@ private fun PoulpySelect(label: String, value: String, options: List<Pair<String
             shape = RoundedCornerShape(PoulpyRadius.md),
             color = colors.surface,
             border = BorderStroke(1.5.dp, colors.outline),
-            modifier = Modifier.fillMaxWidth().height(PoulpySize.boxField).semantics { contentDescription = "$label, $value" },
+            modifier = Modifier.fillMaxWidth().height(44.dp).semantics { contentDescription = "$label, $value" },
         ) {
             Row(Modifier.padding(start = 12.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -761,15 +777,52 @@ private fun PoulpySelect(label: String, value: String, options: List<Pair<String
     }
 }
 
+/**
+ * A stepper tile like the mockups': a 44 dp outlined box with a square − and + at its sides and, between them, the label
+ * above the value. A button draws 30 dp and takes touches over 44 dp. [value] is the middle, so it can be typed or tapped.
+ */
 @Composable
-private fun SettingCell(label: String, modifier: Modifier, content: @Composable () -> Unit) {
-    Column(
-        modifier.background(MaterialTheme.colorScheme.background, RoundedCornerShape(PoulpyRadius.md)).padding(6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+private fun CompactStepper(label: String, onLess: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.height(44.dp).background(colors.surface, RoundedCornerShape(PoulpyRadius.md)).border(1.5.dp, colors.outline, RoundedCornerShape(PoulpyRadius.md)).padding(horizontal = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-        content()
+        SquareStep("−", stringResource(R.string.builder_lessNamed, label), onLess)
+        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label.uppercase(), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold), color = colors.onSurfaceVariant, maxLines = 1)
+            value()
+        }
+        SquareStep("+", stringResource(R.string.builder_moreNamed, label), onMore)
+    }
+}
+
+@Composable
+private fun SquareStep(sign: String, description: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Box(Modifier.size(44.dp).clickable(onClick = onClick).semantics { contentDescription = description }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(30.dp).background(colors.surfaceVariant, RoundedCornerShape(PoulpyRadius.sm)), contentAlignment = Alignment.Center) {
+            Text(sign, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, color = colors.primary)
+        }
+    }
+}
+
+/** A number typed in a stepper's middle, with its unit after it; the digits only. */
+@Composable
+private fun StepperNumber(text: String, onText: (String) -> Unit, description: String, unit: String?, decimal: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.ExtraBold, color = colors.onSurface, textAlign = TextAlign.End, fontSize = 16.sp)
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        BasicTextField(
+            value = text,
+            onValueChange = { typed -> onText(typed.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(6)) },
+            singleLine = true,
+            textStyle = style,
+            cursorBrush = SolidColor(colors.primary),
+            keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+            modifier = Modifier.width(IntrinsicSize.Min).widthIn(min = 20.dp).semantics { contentDescription = description },
+        )
+        unit?.let { Text(" $it", style = style.copy(textAlign = TextAlign.Start, fontWeight = FontWeight.Bold), color = colors.onSurfaceVariant, maxLines = 1) }
     }
 }
 
@@ -778,61 +831,33 @@ private fun SettingCell(label: String, modifier: Modifier, content: @Composable 
 private fun StepperCell(label: String, value: String, onLess: () -> Unit, onMore: () -> Unit, modifier: Modifier, onValue: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     val editLabel = stringResource(R.string.builder_editValue, label)
-    SettingCell(label, modifier) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RoundStep("−", stringResource(R.string.builder_lessNamed, label), onLess)
-            BasicText(
-                value,
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    color = if (onValue != null) colors.primary else colors.onSurface,
-                    fontWeight = FontWeight.ExtraBold,
-                    textAlign = TextAlign.Center,
-                    fontFeatureSettings = "tnum",
-                ),
-                maxLines = 1,
-                autoSize = TextAutoSize.StepBased(minFontSize = 13.sp, maxFontSize = 22.sp),
-                modifier = Modifier
-                    .weight(1f)
-                    .then(if (onValue != null) Modifier.clip(RoundedCornerShape(PoulpyRadius.sm)).clickable(onClickLabel = editLabel, onClick = onValue) else Modifier)
-                    .padding(horizontal = 2.dp, vertical = 10.dp),
-            )
-            RoundStep("+", stringResource(R.string.builder_moreNamed, label), onMore)
-        }
+    CompactStepper(label, onLess, onMore, modifier) {
+        BasicText(
+            value,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                color = if (onValue != null) colors.primary else colors.onSurface,
+                fontWeight = FontWeight.ExtraBold,
+                textAlign = TextAlign.Center,
+                fontSize = 16.sp,
+                fontFeatureSettings = "tnum",
+            ),
+            maxLines = 1,
+            modifier = Modifier.then(if (onValue != null) Modifier.clickable(onClickLabel = editLabel, onClick = onValue) else Modifier),
+        )
     }
 }
 
+/** A label and a number with − and +: sets, reps, seconds or metres, typed or nudged. */
 @Composable
-private fun RoundStep(sign: String, description: String, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Surface(onClick = onClick, shape = CircleShape, color = colors.surface, contentColor = colors.primary, modifier = Modifier.size(44.dp).semantics { contentDescription = description }) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(sign, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-        }
-    }
-}
-
-/** A label above a number field with − and +: sets, reps, seconds or metres, typed or nudged. */
-@Composable
-private fun NumberCell(label: String, value: Int, unit: AmountUnit?, onValue: (Int) -> Unit, onLess: () -> Unit, onMore: () -> Unit) {
+private fun NumberCell(label: String, value: Int, unit: AmountUnit?, onValue: (Int) -> Unit, onLess: () -> Unit, onMore: () -> Unit, modifier: Modifier = Modifier) {
     var text by remember(value) { mutableStateOf(value.toString()) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-        NumberEntry(
-            onLess, onMore, Modifier.fillMaxWidth(),
-            lessLabel = stringResource(R.string.builder_lessNamed, label),
-            moreLabel = stringResource(R.string.builder_moreNamed, label),
-        ) { fieldModifier ->
-            NumberField(
-                value = text,
-                onValueChange = { typed ->
-                    text = typed
-                    typed.toIntOrNull()?.let(onValue)
-                },
-                description = stringResource(R.string.builder_editValue, label),
-                modifier = fieldModifier,
-                unit = unit?.let { stringResource(unitLabel(it)) },
-            )
-        }
+    CompactStepper(label, onLess, onMore, modifier) {
+        StepperNumber(
+            text,
+            { typed -> text = typed; typed.toIntOrNull()?.let(onValue) },
+            stringResource(R.string.builder_editValue, label),
+            unit?.let { stringResource(unitLabel(it)) },
+        )
     }
 }
 
@@ -844,19 +869,15 @@ private fun unitLabel(unit: AmountUnit) = when (unit) {
 
 /** The weight in the user's unit, typed with the decimal keyboard. */
 @Composable
-private fun WeightCell(model: BuilderModel, row: BuilderRow) {
+private fun WeightCell(model: BuilderModel, row: BuilderRow, modifier: Modifier = Modifier) {
     var weight by remember(row.key) { mutableStateOf(row.weight) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(stringResource(R.string.builder_weight).uppercase(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
-        NumberField(
-            value = weight,
-            onValueChange = { text ->
-                weight = text
-                model.setWeight(row.key, text)
-            },
-            description = stringResource(if (row.weightUnit == "lb") R.string.builder_weightLb else R.string.builder_weightKg),
-            modifier = Modifier.fillMaxWidth(),
-            unit = row.weightUnit,
+    val label = stringResource(R.string.builder_weight)
+    CompactStepper(label, { model.changeWeight(row.key, -1) }, { model.changeWeight(row.key, 1) }, modifier) {
+        StepperNumber(
+            weight,
+            { text -> weight = text; model.setWeight(row.key, text) },
+            stringResource(if (row.weightUnit == "lb") R.string.builder_weightLb else R.string.builder_weightKg),
+            row.weightUnit,
             decimal = true,
         )
     }
