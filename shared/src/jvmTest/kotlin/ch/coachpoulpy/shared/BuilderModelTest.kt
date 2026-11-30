@@ -116,6 +116,24 @@ class BuilderModelTest {
     }
 
     @Test
+    fun theWeightIsNudgedByTwoAndAHalfKilogramsOrFivePoundsDownToNone() {
+        val metric = builder(WorkoutFormat.SETS)
+        metric.add("goblet-squat", metric.work)
+        val key = metric.current.addedKey!!
+        metric.changeWeight(key, 1)
+        assertEquals("2.5", metric.current.rows.single().weight)
+        metric.changeWeight(key, 3)
+        assertEquals("10", metric.current.rows.single().weight)
+        metric.changeWeight(key, -9)
+        assertEquals("", metric.current.rows.single().weight, "below zero means no weight")
+
+        val imperial = BuilderModel(WorkoutDraft.empty(WorkoutFormat.SETS), graph.catalog, graph.store, graph.compiler, "en", { UnitSystem.IMPERIAL })
+        imperial.add("goblet-squat", imperial.work)
+        imperial.changeWeight(imperial.current.addedKey!!, 2)
+        assertEquals("10", imperial.current.rows.single().weight)
+    }
+
+    @Test
     fun aCircuitHasNoSetsTheRepeatSetsTheRounds() {
         val builder = builder(WorkoutFormat.CIRCUIT)
         val repeat = builder.current.parts[1].steps.single().key

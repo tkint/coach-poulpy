@@ -173,21 +173,21 @@ export const BuilderTidyRepeatEmpty: Story = {
 /** Builder · the step menu offers "Swap exercise" on every exercise step; it opens the exercise picker. */
 export const BuilderSwapMenu: Story = {
   name: "Swap an exercise, menu",
-  tags: ['!autodocs', 'draft'],
+  tags: ['!autodocs', 'agreed'],
   ...screen(screenBuilderSwapMenu, { reorder: true }),
   parameters: { mockup: { issue: 37 } },
 }
 /** Builder · after picking the other exercise in the exercise picker, the step sheet shows its values; the step changes only on Swap. */
 export const BuilderSwapStepSheet: Story = {
   name: "Swap an exercise, step sheet",
-  tags: ['!autodocs', 'draft'],
+  tags: ['!autodocs', 'agreed'],
   ...screen(screenBuilderSwapStepSheet, { reorder: true }),
   parameters: { mockup: { issue: 37 } },
 }
 /** Builder · swapping for a run: sets, reps and weight don't apply and drop out. */
 export const BuilderSwapRunSheet: Story = {
   name: "Swap an exercise, for a run",
-  tags: ['!autodocs', 'draft'],
+  tags: ['!autodocs', 'agreed'],
   ...screen(screenBuilderSwapRunSheet, { reorder: true }),
   parameters: { mockup: { issue: 37 } },
 }

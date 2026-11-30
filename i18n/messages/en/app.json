@@ -149,6 +149,7 @@
     "variationsA11y": "Variations, {position}, easiest first",
     "add": "Add to a workout",
     "addHere": "Add to the workout",
+    "swapHere": "Swap for this exercise",
     "backToStep": "Back to the step",
     "details": "Details of {name}",
     "addNamed": "Add {name}"
@@ -197,6 +198,10 @@
     "moveOutOfRepeat": "Move out of the repeat",
     "moreActions": "More actions for {name}",
     "edit": "Edit",
+    "swapExercise": "Swap exercise",
+    "swapTitle": "Swap for {name}",
+    "swapReplaces": "Replaces {name} · {place}",
+    "swap": "Swap",
     "duplicate": "Duplicate",
     "delete": "Delete",
     "repeatActions": "More actions for this repeat",

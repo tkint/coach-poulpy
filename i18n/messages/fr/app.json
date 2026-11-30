@@ -149,6 +149,7 @@
     "variationsA11y": "Variantes, {position}, de la plus facile à la plus difficile",
     "add": "Ajouter à une séance",
     "addHere": "Ajouter à la séance",
+    "swapHere": "Remplacer par cet exercice",
     "backToStep": "Retour à l’étape",
     "details": "Détails de {name}",
     "addNamed": "Ajouter {name}"
@@ -197,6 +198,10 @@
     "moveOutOfRepeat": "Sortir de la boucle",
     "moreActions": "Autres actions pour {name}",
     "edit": "Modifier",
+    "swapExercise": "Remplacer l’exercice",
+    "swapTitle": "Remplacer par {name}",
+    "swapReplaces": "Remplace {name} · {place}",
+    "swap": "Remplacer",
     "duplicate": "Dupliquer",
     "delete": "Supprimer",
     "repeatActions": "Autres actions pour cette boucle",

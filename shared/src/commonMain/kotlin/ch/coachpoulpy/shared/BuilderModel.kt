@@ -375,6 +375,16 @@ class BuilderModel internal constructor(
         editEntry(key) { copy(loadKg = kg) }
     }
 
+    /** Nudges the weight by [steps] of 2.5 kg (5 lb), down to none. */
+    fun changeWeight(key: String, steps: Int) {
+        val imperial = units() == UnitSystem.IMPERIAL
+        editEntry(key) {
+            val shown = loadKg?.let { Units.weight(it, units()).value } ?: 0.0
+            val next = kotlin.math.round((shown + steps * (if (imperial) 5.0 else 2.5)) * 10) / 10
+            copy(loadKg = next.takeIf { it > 0.0 }?.let { if (imperial) Units.kilogramsOf(it) else it })
+        }
+    }
+
     /** A stored weight as the field shows it: "16", "17.5", "35.3". */
     private fun weightText(kg: Double): String {
         val shown = kotlin.math.round(Units.weight(kg, units()).value * 10) / 10
