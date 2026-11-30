@@ -53,6 +53,16 @@ VALUES ('0190d4d2-0000-7000-8000-000000000001', '0190e000-0000-7000-8000-0000000
         '0190d900-0000-7000-8000-000000000001', 2, 'Morning circuit', 'CIRCUIT',
         '{"active": "PT17M", "setsDone": 5, "setsSkipped": 1, "setsPlanned": 6}', 7);
 
+-- Its log, one row per entry about the plan's occurrences (ADR 0035); `payload` is JSONB.
+INSERT INTO session_log (account_id, session_id, seq, kind, version, at, elapsed_ms, payload, change_number) VALUES
+('0190d4d2-0000-7000-8000-000000000001', '0190e000-0000-7000-8000-000000000001', 1, 'setDone', 1, '2026-11-21 07:30:40+00', 40000,
+ '{"set": "work.squat.1", "done": {"reps": 7}}', 7);
+
+-- A reading from a treadmill, kept whole as JSONB.
+INSERT INTO session_reading (account_id, session_id, seq, reading, change_number) VALUES
+('0190d4d2-0000-7000-8000-000000000001', '0190e000-0000-7000-8000-000000000001', 0,
+ '{"seq": 0, "at": "2026-11-21T07:31:00Z", "elapsedMs": 60000, "speedKmh": 6.0, "heartRateBpm": 128}', 7);
+
 -- Its events, one row each; `payload` is the event itself, JSONB.
 INSERT INTO session_event (account_id, session_id, seq, at, payload, change_number) VALUES
 ('0190d4d2-0000-7000-8000-000000000001', '0190e000-0000-7000-8000-000000000001', 1, '2026-11-21 07:30:00+00',
