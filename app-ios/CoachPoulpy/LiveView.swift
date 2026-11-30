@@ -42,20 +42,16 @@ struct LiveView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 10) {
-                    if state.connection == .empty && state.recording == nil {
-                        nothingConnected
-                    } else {
-                        if [.paused, .stopped, .safetyKey, .still].contains(state.belt) && state.waitingFor == nil {
-                            beltBanner
-                        }
-                        if !state.tiles.isEmpty {
-                            panel
-                        } else {
-                            Text("live.waiting").foregroundStyle(PoulpyColor.onSurfaceVariant)
-                        }
-                        if let recording = state.recording, !recording.steps.isEmpty || recording.restSeconds != nil {
-                            sessionSteps(recording)
-                        }
+                    if [.paused, .stopped, .safetyKey, .still].contains(state.belt) && state.waitingFor == nil {
+                        beltBanner
+                    }
+                    if !state.tiles.isEmpty {
+                        panel
+                    } else if state.connectedCount > 0 {
+                        Text("live.waiting").foregroundStyle(PoulpyColor.onSurfaceVariant)
+                    }
+                    if let recording = state.recording, !recording.steps.isEmpty || recording.restSeconds != nil {
+                        sessionSteps(recording)
                     }
                 }
                 .padding(.horizontal, PoulpySpace.lg)
@@ -63,22 +59,22 @@ struct LiveView: View {
             }
             // The numbers and the steps scroll; the finish question and the recorder stay whole at the bottom.
             .safeAreaInset(edge: .bottom) {
-                if !(state.connection == .empty && state.recording == nil) {
-                    VStack(spacing: 10) {
-                        if let prompt = state.finishPrompt {
-                            finishCard(prompt)
-                        }
-                        // Added devices still connecting: the view shows read-only, with Poulpy where the controls go.
-                        if isConnecting {
-                            connecting
-                        } else {
-                            recorder
-                        }
+                VStack(spacing: 10) {
+                    if let prompt = state.finishPrompt {
+                        finishCard(prompt)
                     }
-                    .padding(.horizontal, PoulpySpace.lg)
-                    .padding(.vertical, 8)
-                    .background(PoulpyColor.background)
+                    // No device found or connecting: the view shows read-only, with a card where the controls go.
+                    if isNothingConnected {
+                        nothingConnected
+                    } else if isConnecting {
+                        connecting
+                    } else {
+                        recorder
+                    }
                 }
+                .padding(.horizontal, PoulpySpace.lg)
+                .padding(.vertical, 8)
+                .background(PoulpyColor.background)
             }
             .background(PoulpyColor.background)
             .navigationTitle("tab.live")
@@ -181,19 +177,21 @@ struct LiveView: View {
         }
     }
 
+    private var isNothingConnected: Bool { state.connection == .empty && state.recording == nil }
+
     private var nothingConnected: some View {
         VStack(spacing: 10) {
-            Image("PoulpyPoseStandingTall").resizable().scaledToFit().frame(width: 140, height: 140).accessibilityHidden(true)
-            Text("live.emptyTitle").font(PoulpyFont.headline).multilineTextAlignment(.center)
+            Image("PoulpyPoseStandingTall").resizable().scaledToFit().frame(width: 72, height: 72).accessibilityHidden(true)
+            Text("live.emptyTitle").font(.custom(PoulpyFontFace.nunitoExtraBold, size: 16, relativeTo: .body)).multilineTextAlignment(.center)
             Text("live.emptyBody").multilineTextAlignment(.center)
             Button(action: onManageDevices) {
                 Text("live.manageDevices")
             }
             .buttonStyle(PoulpyButtonStyle(.primary, size: .lg))
-            .padding(.top, PoulpySpace.sm)
         }
         .foregroundStyle(PoulpyColor.onPrimaryContainer)
-        .padding(24)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
         .background(PoulpyColor.primaryContainer, in: RoundedRectangle(cornerRadius: PoulpyRadius.lg))
     }
