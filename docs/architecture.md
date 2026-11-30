@@ -109,6 +109,18 @@ The phone database is the source of truth; the server is its replica ([ADR 0001]
 - The website reads the account's workouts from the API and gets their wording on request with `include=text`; the shared Kotlin builds it, so the website keeps no copy ([ADR 0027](./adr/0027-the-api-says-the-words-on-request.md)).
 - The server's Postgres schema uses SQLDelight migrations, applied on start ([ADR 0022](./adr/0022-the-servers-schema-is-sqldelight-migrations-on-postgres.md)). The tables and how they relate are in [The server's database](./database.md).
 
+### How the phone keeps a session
+
+A session keeps its own plan and a log of what was done, so it never needs its workout or the catalog ([ADR 0035](./adr/0035-a-session-keeps-its-plan-and-what-was-done.md)). The phone stores five things beside the session's header:
+
+- **The session plan**, written once when the session starts, with its format version.
+- **The log**: session events about the plan's occurrences, each with its kind's version, its wall-clock time and its elapsed time on the phone's monotonic clock.
+- **A checkpoint**: the last moment the session was known to be running, written over as it goes.
+- **Readings** from connected machines, one row each, written in small batches.
+- **The sets, steps and rests done**, derived from the plan and the log in the same transaction as each event, and rebuilt from them at any time. Queries read these.
+
+When the app is killed mid-session, it writes an *interrupted* event at the checkpoint when it opens again. The session then stands where it was at that second, stopped until the person resumes, and the time the app was not running counts as neither training nor a pause they chose. Elapsed time goes on from the checkpoint.
+
 ## Devices
 
 ```mermaid

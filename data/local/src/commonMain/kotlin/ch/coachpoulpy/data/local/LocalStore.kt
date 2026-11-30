@@ -266,6 +266,7 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
     fun deleteSession(sessionId: String) = db.transaction {
         val existed = db.sessionQueries.byId(sessionId).executeAsOneOrNull() != null
         db.sessionQueries.deleteEvents(sessionId)
+        db.sessionLogQueries.deleteRecord(sessionId)
         db.sessionQueries.deleteSession(sessionId)
         if (existed) record { SessionDeletedChange(SessionId(sessionId), clock.now()) }
     }
