@@ -26,12 +26,16 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.datetime.TimeZone
+import kotlin.time.TimeSource
 
 /**
  * Wires the app together once at start-up. Android builds it in its Application,
  * iOS in the App struct. Guest mode: the only call a guest's phone makes is the catalog update.
+ *
+ * [sessionTime] times sessions (ADR 0035): a monotonic clock that goes on while the phone sleeps, so a set or a rest
+ * with the screen off keeps its length. Each platform gives its own; the default one stops during deep sleep.
  */
-class AppGraph(driverFactory: DriverFactory) {
+class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource = TimeSource.Monotonic) {
     val compiler = TimelineCompiler()
     val store = LocalStore(driverFactory)
     val catalogRepository = CatalogRepository(store)
@@ -110,7 +114,7 @@ class AppGraph(driverFactory: DriverFactory) {
     val liveIfCreated: LiveModel? get() = liveModel
 
     fun live(memory: KeyValueStore, languageCode: String): LiveModel =
-        liveModel ?: LiveModel(devices(memory), settings(memory).state, store, compiler, memory, catalog = { catalog }, languageCode = languageCode)
+        liveModel ?: LiveModel(devices(memory), settings(memory).state, store, compiler, memory, catalog = { catalog }, languageCode = languageCode, time = sessionTime)
             .also {
                 liveModel = it
                 liveCreated.value = it
@@ -221,6 +225,7 @@ class AppGraph(driverFactory: DriverFactory) {
         units = ::units,
         sessionId = sessionId,
         events = store.events(sessionId),
+        time = sessionTime,
         onClose = { playersOpen.update { it - 1 } },
         // The profile exists once Home has been shown, which is before any session starts.
         painActive = { profileModel?.painActive() ?: false },

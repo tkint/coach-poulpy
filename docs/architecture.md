@@ -121,6 +121,14 @@ A session keeps its own plan and a log of what was done, so it never needs its w
 
 When the app is killed mid-session, it writes an *interrupted* event at the checkpoint when it opens again. The session then stands where it was at that second, stopped until the person resumes, and the time the app was not running counts as neither training nor a pause they chose. Elapsed time goes on from the checkpoint.
 
+The player and Live still run a session on the engine's compiled timeline. `SessionLogTranslator` follows them phase by phase and writes the matching session events on the plan's occurrences:
+
+- **Values done** are the plan's, except what the phone measures: the time on a timed or open set, and the distance a treadmill counted. A timed set ended before its time is *ended early*. Entering the reps or load actually done waits for its mockup.
+- **A free recording** starts with an empty plan; each step it reaches is added with its exercise and one open set.
+- **The clock** goes on while the phone sleeps: Android counts from `elapsedRealtime`, iOS from `CLOCK_MONOTONIC`. The checkpoint moves up every 5 seconds, and readings are written at the checkpoint or 10 at a time.
+
+Until the recap, statistics and sync read the log ([#571](https://github.com/tkint/coach-poulpy/issues/571), [#573](https://github.com/tkint/coach-poulpy/issues/573)), the engine's phase events are written beside it.
+
 ## Devices
 
 ```mermaid

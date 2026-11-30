@@ -46,4 +46,5 @@ internal fun LocalStore.closeLeftOpen(record: SessionRecord, timeline: Timeline?
     val events = events(id)
     finishSession(id, events.lastOrNull()?.at ?: record.startedAt)
     saveTotals(id, sessionTotals(events, timeline))
+    closeLogLeftOpen(id)
 }
