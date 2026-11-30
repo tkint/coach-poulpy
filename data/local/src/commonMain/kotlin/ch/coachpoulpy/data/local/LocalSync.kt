@@ -71,6 +71,7 @@ fun LocalStore.clearAccountData() = db.transaction {
     db.plannedWorkoutQueries.deleteAllPlans()
     db.bodyMeasurementQueries.deleteAllMeasurements()
     db.sessionQueries.deleteAllEvents()
+    db.sessionLogQueries.deleteAllRecords()
     db.sessionQueries.deleteAllSessions()
     stopRecordingChanges()
 }
@@ -93,6 +94,7 @@ private fun LocalStore.apply(change: SyncChange, forkName: (Workout) -> String, 
         }
         is SessionDeletedChange -> {
             db.sessionQueries.deleteEvents(change.sessionId.value)
+            db.sessionLogQueries.deleteRecord(change.sessionId.value)
             db.sessionQueries.deleteSession(change.sessionId.value)
         }
         is WorkoutVersionChange -> applyVersion(change, forkName)

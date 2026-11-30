@@ -132,8 +132,12 @@ _Avoid_: Execution, activity, workout log, training
 In code, the header of a session (its id, source, start and end, workout and notes) is a `SessionRecord`; `Session` is the engine's state machine that folds the event log.
 
 **Session event**:
-One thing that happened during a session (a set done with its values, a set skipped, a rest, a pause), stored in order and never changed. It names the planned occurrence it is about (ADR 0035).
+One thing that happened during a session (a set done with its values, a set skipped, a rest, a pause), stored in order and never changed. It names the planned occurrence it is about (ADR 0035). In code, `SessionLogEvent`, until the old phase-index `SessionEvent` is removed.
 _Avoid_: Log entry
+
+**Interruption**:
+The app stopping during a session without a pause the person chose, because it was killed or crashed. When the app opens again the session resumes stopped at its last checkpoint, and the time between counts as neither training nor a pause.
+_Avoid_: Crash pause
 
 **Session plan**:
 The copy of what was planned that a session keeps from its start, in its own format, so the session never needs its workout (ADR 0035). A free recording's plan starts empty and grows with each step.
@@ -166,7 +170,7 @@ Anything that streams samples into a session; a treadmill today, a heart rate st
 _Avoid_: Sensor, integration
 
 **Sample**:
-One timestamped reading from a metric source: speed, incline, distance, heart rate or cadence.
+One timestamped reading from a metric source: speed, incline, distance, heart rate or cadence. A session keeps them as readings, apart from its log (ADR 0035).
 _Avoid_: Data point, packet
 
 ### Profile
