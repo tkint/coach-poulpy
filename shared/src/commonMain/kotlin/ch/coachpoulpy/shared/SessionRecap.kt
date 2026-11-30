@@ -58,6 +58,8 @@ data class SessionRecap(
      * when there is no map to draw: a walk or a run, or a workout that is gone.
      */
     val muscles: WorkoutMuscles = WorkoutMuscles.NONE,
+    /** True when the session can give a workout (`Create a workout` on the session): a free recording or a free walk or run. */
+    val canCreateWorkout: Boolean = false,
 )
 
 /** Builds the recap of a finished session from what the phone kept: its events, its workout and its plan. */
@@ -96,6 +98,7 @@ internal class SessionRecaps(
             listTitle = if (walksOnly) DomainText.recapListSteps(languageCode) else DomainText.recapListExercises(languageCode),
             parts = parts,
             muscles = workout?.let { musclesWorked(it, phases, done) } ?: WorkoutMuscles.NONE,
+            canCreateWorkout = SessionWorkout.draft(stored, events, catalog) != null,
         )
     }
 

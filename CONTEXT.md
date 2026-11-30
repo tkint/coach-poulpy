@@ -139,6 +139,10 @@ _Avoid_: Log entry
 What opening a finished session shows: its figures, then each part of the workout with the exercises actually done in it (sets, reps or time, load, what was skipped). It is built from the session's events and never edited. In code, `SessionRecap`.
 _Avoid_: Session detail, session summary (that is the figures alone)
 
+**Workout from a session**:
+What "Create a workout" on a finished free recording or free walk or run makes: an unsaved workout in the builder, one block per step ended with what was actually done as its target (the distance when a machine reported one, else the time, with the average speed as pace), and the pause a step was ended in as the rest after it. Guided sessions offer nothing, since they already have their workout. In code, `SessionWorkout`.
+_Avoid_: Copy of a session
+
 **Timeline**:
 The flat run of work, rest and transition phases a workout compiles to before a session runs it. A free recording's timeline is open-ended: it grows one manual phase each time the user ends a step, and the pause between two steps is their rest.
 _Avoid_: Playlist, sequence

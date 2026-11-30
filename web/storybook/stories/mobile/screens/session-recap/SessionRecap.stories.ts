@@ -6,6 +6,7 @@ import screenSessionRecapSetsFull from './session-recap-sets-full.html?raw'
 import screenSessionRecapSets from './session-recap-sets.html?raw'
 import screenSessionRecapSummaryOnly from './session-recap-summary-only.html?raw'
 import screenSessionRecapFree from './session-recap-free.html?raw'
+import screenSessionRecapFreeCreate from './session-recap-free-create.html?raw'
 
 // The Session recap screens of the apps (ADR 0029), drawn with the phone stylesheet (../screens.css).
 const meta = {
@@ -52,4 +53,11 @@ export const SessionRecapFree: Story = {
   tags: ['!autodocs', 'draft'],
   ...screen(screenSessionRecapFree),
   parameters: { mockup: { issue: 223 } },
+}
+/** Session recap · free walk or run, with Create a workout. */
+export const SessionRecapFreeCreate: Story = {
+  name: "Free walk, create a workout",
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenSessionRecapFreeCreate),
+  parameters: { mockup: { issue: 224 } },
 }

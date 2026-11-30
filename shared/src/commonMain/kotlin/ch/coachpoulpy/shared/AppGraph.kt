@@ -157,6 +157,16 @@ class AppGraph(driverFactory: DriverFactory) {
         return BuilderModel(copy, catalog, store, compiler, languageCode, ::units)
     }
 
+    /**
+     * An unsaved workout of what a free recording or a free walk or run did, opened in the builder to name and check
+     * (`Create a workout` on a session). Null when the session is gone or cannot give one: see [SessionRecap.canCreateWorkout].
+     */
+    fun workoutFromSession(sessionId: String, languageCode: String): BuilderModel? {
+        val session = store.finishedSession(sessionId) ?: return null
+        val draft = SessionWorkout.draft(session, store.events(sessionId), catalog) ?: return null
+        return BuilderModel(draft, catalog, store, compiler, languageCode, ::units)
+    }
+
     private var accountModel: AccountModel? = null
 
     /**
