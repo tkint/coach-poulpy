@@ -50,12 +50,14 @@ class SessionLogTranslatorTest {
             val plan = SessionPlan.of(workout, SessionExamples.catalog, SessionExamples.counter())
             val run = Run(timeline, plan)
             run.act({ start(it) })
-            // Every phase ends on its own occurrence: a set for work, a rest for a rest.
+            // Every phase ends on its own occurrence: a set for work, a rest for a rest. A timed set tapped at once ends early.
             repeat(timeline.phases.size) { run.act({ completeCurrent(it) }) }
-            val ended = run.log.filter { it is SessionLogEvent.SetDone || it is SessionLogEvent.RestEnded }
+            val ended = run.log.filter {
+                it is SessionLogEvent.SetDone || it is SessionLogEvent.SetEndedEarly || it is SessionLogEvent.RestEnded
+            }
             assertEquals(timeline.phases.size, ended.size, workout.name)
             timeline.phases.zip(ended).forEach { (phase, event) ->
-                if (phase is Phase.Work) assertIs<SessionLogEvent.SetDone>(event) else assertIs<SessionLogEvent.RestEnded>(event)
+                assertEquals(phase is Phase.Rest, event is SessionLogEvent.RestEnded, workout.name)
             }
             assertIs<SessionLogEvent.Finished>(run.log.last())
         }
