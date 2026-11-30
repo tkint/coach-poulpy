@@ -20,6 +20,12 @@ class TreadmillRecorder(private val session: Session) {
     private var phaseStartDistance: Double? = null
     private var lastDistance: Double? = null
 
+    /** How far the treadmill's counter moved in each phase, as of the last reading in it. */
+    private val distances = mutableMapOf<Int, Double>()
+
+    /** How far the treadmill counted during the phase at [phaseIndex], or null when no reading had a distance. */
+    fun distanceIn(phaseIndex: Int): Double? = distances[phaseIndex]
+
     /**
      * Forgets where the last step stopped, for a step that follows work done off the treadmill: the console's distance
      * counter may have been reset in between, so the next distance target counts from the next reading.
@@ -47,6 +53,7 @@ class TreadmillRecorder(private val session: Session) {
 
         val target = (state.phase as? Phase.Work)?.target as? Target.Distance
         val start = phaseStartDistance ?: distance.also { phaseStartDistance = it }
+        if (start != null && distance != null) distances[phaseIndex] = (distance - start).coerceAtLeast(0.0)
         if (target != null && start != null && distance != null && distance - start >= target.meters) {
             added += session.completeCurrent(now)
         }

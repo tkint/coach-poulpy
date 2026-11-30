@@ -4,6 +4,13 @@ import ch.coachpoulpy.catalog.sample.SampleCatalog
 import ch.coachpoulpy.core.engine.TimelineCompiler
 import ch.coachpoulpy.data.local.DriverFactory
 import ch.coachpoulpy.data.local.LocalStore
+import ch.coachpoulpy.data.local.logEvents
+import ch.coachpoulpy.data.local.readings
+import ch.coachpoulpy.data.local.sessionPlan
+import ch.coachpoulpy.core.engine.SessionDone
+import ch.coachpoulpy.core.engine.SetStatus
+import ch.coachpoulpy.core.model.ExerciseSlug
+import ch.coachpoulpy.core.model.SessionLogEvent
 import ch.coachpoulpy.device.ftms.BleCentral
 import ch.coachpoulpy.device.ftms.FoundDevice
 import ch.coachpoulpy.types.treadmill.TreadmillModule
@@ -42,7 +49,7 @@ class LiveModelTest {
         val compiler = TimelineCompiler()
         val settings = SettingsModel(memory, scope)
         val devices = DevicesModel(central, memory, scope, clock)
-        return Models(devices, LiveModel(devices, settings.state, store, compiler, memory, scope, clock, catalog = { SampleCatalog.catalog }), settings)
+        return Models(devices, LiveModel(devices, settings.state, store, compiler, memory, scope, clock, catalog = { SampleCatalog.catalog }, time = ClockTime(clock)), settings)
     }
 
     private fun TestScope.addTreadmill(models: Models) {
@@ -92,6 +99,40 @@ class LiveModelTest {
         assertEquals(10, summary.durationSeconds)
         assertEquals(27.0, summary.distanceMeters) // from the first reading in the recording to the last
         assertEquals(130, summary.maxHeartRateBpm)
+    }
+
+    @Test
+    fun aFreeRecordingLogsEachStepWithItsExerciseDistanceAndReadings() = runTest {
+        val central = FakeCentral()
+        val store = LocalStore(DriverFactory())
+        val m = models(central, store)
+        addTreadmill(m)
+        central.treadmill.send(speedCentiKmh = 600, meters = 500, bpm = 110)
+        runCurrent()
+
+        m.live.startRecording("exercise:walk")
+        val id = store.unfinishedRecord()!!.id.value
+        for (i in 1..12) {
+            advanceTimeBy(1.seconds)
+            central.treadmill.send(speedCentiKmh = 600, meters = 500 + 2 * i, bpm = 115)
+            runCurrent()
+        }
+        m.live.stopRecording()
+
+        val plan = assertNotNull(store.sessionPlan(id))
+        assertTrue(plan.parts.isEmpty(), "a free recording starts with an empty plan")
+        val log = store.logEvents(id)
+        val step = log.filterIsInstance<SessionLogEvent.StepAdded>().single()
+        assertEquals(ExerciseSlug("walk"), step.exercise.slug)
+        assertEquals("Walk", step.exercise.name?.let(Labels("en")::text))
+        val set = SessionDone.of(plan, log).sets.single()
+        assertEquals(SetStatus.DONE, set.status)
+        assertEquals(22.0, set.done?.distanceMeters, "from the first reading of the step to the last")
+        assertEquals(12.seconds, set.done?.duration)
+        val readings = store.readings(id)
+        assertEquals(12, readings.size)
+        assertTrue(readings.all { it.occurrence == set.set })
+        assertTrue(log.last() is SessionLogEvent.Finished)
     }
 
     @Test
