@@ -810,7 +810,9 @@ class LiveModelTest {
         val saved = store.finishedSessions().first().single()
         assertEquals(stoppedAt, saved.record.endedAt)
         assertEquals(30.seconds, saved.totals?.active)
-        assertEquals(58.0, saved.totals?.distanceMeters) // from the first reading in the recording to the last
+        // From the first reading in the recording to the last one written: readings go in small batches (ADR 0035), so the
+        // one taken in the last second died with the app.
+        assertEquals(56.0, saved.totals?.distanceMeters)
     }
 
     @Test

@@ -1,12 +1,9 @@
 package ch.coachpoulpy.shared
 
-import ch.coachpoulpy.core.engine.Phase
-import ch.coachpoulpy.core.engine.SessionEvent
-import ch.coachpoulpy.core.engine.Timeline
+import ch.coachpoulpy.core.engine.SetStatus
 import ch.coachpoulpy.core.model.Load
 import ch.coachpoulpy.core.model.Step
 import ch.coachpoulpy.core.model.Target
-import ch.coachpoulpy.core.model.Workout
 
 /** One tile of the finished screen, for example "Time" and "38:24". */
 data class FinishedStat(val label: String, val value: String)
@@ -33,43 +30,42 @@ data class FinishedScreen(
 
 object FinishedScreens {
     /**
-     * The finished screen of a session. [workout] and [timeline] are what it followed, null when they are no longer on
-     * the phone (the sets and the weight lifted are then left out); [poulpy] is what Poulpy says about the tentacle it lit.
+     * The finished screen of a session, from its plan and log ([recorded], null for a session with none: the sets and
+     * the weight lifted are then left out); [poulpy] is what Poulpy says about the tentacle it lit.
      * With [gentle] (pain or rehab is set and its time is not up) the finish is calm and stays on the blue side: Poulpy is patched up, with his
      * own quote and line, and never the champion's jump and confetti, even when this session lit the eighth tentacle.
      */
     internal fun of(
         workoutName: String,
-        workout: Workout?,
-        timeline: Timeline?,
-        events: List<SessionEvent>,
+        recorded: RecordedSession?,
         poulpy: PoulpyStatus,
         units: UnitSystem,
         languageCode: String,
         gentle: Boolean = false,
     ): FinishedScreen {
         val labels = Labels(languageCode)
-        val phases = timeline?.phases.orEmpty()
-        val steps = workout?.steps?.flatMap { it.exerciseSteps() }?.associateBy { it.id }.orEmpty()
-        fun work(pick: (SessionEvent) -> Int?) = events.mapNotNull(pick).mapNotNull { phases.getOrNull(it) as? Phase.Work }
-        val doneWork = work { (it as? SessionEvent.PhaseCompleted)?.phaseIndex }
-        val skipped = work { (it as? SessionEvent.PhaseSkipped)?.phaseIndex }.size
+        val sets = recorded?.done?.sets.orEmpty()
+        val doneSets = sets.filter { it.status != SetStatus.SKIPPED }
+        val skipped = sets.size - doneSets.size
         var liftedKg = 0.0
-        var targetMeters = 0.0
+        var doneMeters = 0.0
         val pickedUnits = mutableSetOf<DistanceUnit?>()
-        for (set in doneWork) {
-            val load = steps[set.step]?.prescription?.sets?.getOrNull(set.setIndex)?.load as? Load.Kilograms
-            val reps = (set.target as? Target.Reps)?.count
+        for (set in doneSets) {
+            val load = (set.done?.load ?: set.planned.load) as? Load.Kilograms
+            val reps = set.done?.reps
             if (load != null && reps != null) liftedKg += load.kg * reps
-            (set.target as? Target.Distance)?.let { targetMeters += it.meters; pickedUnits += DistanceUnit.signature(it.meters) }
+            (set.planned.target as? Target.Distance)?.let {
+                doneMeters += set.done?.distanceMeters ?: it.meters
+                pickedUnits += DistanceUnit.signature(it.meters)
+            }
         }
-        val totals = sessionTotals(events, timeline)
+        val totals = recorded?.let(::sessionTotals)
         val facts = FinishedFacts(
-            activeSeconds = totals.active.inWholeSeconds,
-            setsDone = doneWork.size,
+            activeSeconds = totals?.active?.inWholeSeconds ?: 0,
+            setsDone = doneSets.size,
             liftedKg = liftedKg,
             // The distance of the sets done, or what a machine reported when the plan has none.
-            distanceMeters = if (targetMeters > 0) targetMeters else totals.distanceMeters ?: 0.0,
+            distanceMeters = if (doneMeters > 0) doneMeters else totals?.distanceMeters ?: 0.0,
             // A run set in miles (or kilometres) reads in them, whatever the unit system.
             distanceSystem = when (pickedUnits.singleOrNull()) {
                 DistanceUnit.MI -> UnitSystem.IMPERIAL
@@ -78,12 +74,12 @@ object FinishedScreens {
             },
         )
         val champion = poulpy.tentaclesLit == PoulpyStatus.TENTACLES && !gentle
-        val start = events.firstOrNull { it is SessionEvent.Started }?.at
-        val end = events.lastOrNull { it is SessionEvent.Finished }?.at
-        val planned = phases.count { it is Phase.Work }
+        val start = recorded?.startedAt
+        val end = recorded?.finishedAt
+        val planned = recorded?.plannedSets?.size ?: 0
         val seconds = if (start != null && end != null) (end - start).inWholeSeconds.toInt() else 0
         val summary = if (planned == 0) null else
-            DomainText.shareSummary(languageCode, doneWork.size, planned, labels.duration(seconds)) +
+            DomainText.shareSummary(languageCode, doneSets.size, planned, labels.duration(seconds)) +
                 if (skipped > 0) " \u00b7 " + DomainText.shareSummarySkipped(languageCode, skipped) else ""
         return FinishedScreen(
             heading = if (champion) DomainText.shareChampionHeading(languageCode) else DomainText.shareWellDone(languageCode),

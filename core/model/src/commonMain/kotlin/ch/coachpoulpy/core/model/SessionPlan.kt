@@ -176,6 +176,8 @@ data class PlannedExercise(
     val muscleGroups: List<MuscleGroup> = emptyList(),
     val perSide: Boolean = false,
     val focus: List<ExerciseFocus> = emptyList(),
+    /** A walk or a run, which a treadmill can follow: listed step by step in the recap, and exported as running. */
+    val walkOrRun: Boolean = false,
 ) {
     companion object {
         fun of(exercise: Exercise) = PlannedExercise(
@@ -186,6 +188,7 @@ data class PlannedExercise(
             muscleGroups = exercise.muscleGroups,
             perSide = exercise.perSide,
             focus = exercise.focus,
+            walkOrRun = Equipment.TREADMILL in exercise.optionalEquipment,
         )
     }
 }

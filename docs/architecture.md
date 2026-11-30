@@ -127,7 +127,9 @@ The player and Live still run a session on the engine's compiled timeline. `Sess
 - **A free recording** starts with an empty plan; each step it reaches is added with its exercise and one open set.
 - **The clock** goes on while the phone sleeps: Android counts from `elapsedRealtime`, iOS from `CLOCK_MONOTONIC`. The checkpoint moves up every 5 seconds, and readings are written at the checkpoint or 10 at a time.
 
-Until the recap, statistics and sync read the log ([#571](https://github.com/tkint/coach-poulpy/issues/571), [#573](https://github.com/tkint/coach-poulpy/issues/573)), the engine's phase events are written beside it.
+The history rows, the session recap, statistics, achievements, the share card and the .FIT file read only the plan, the log and the readings, never the workout or the catalog: deleting a workout changes none of them, and a set of 7 reps against 8 planned shows 7. A session recorded before ADR 0035 has no plan, so it shows only its saved figures until [#572](https://github.com/tkint/coach-poulpy/issues/572) migrates it.
+
+Until sync sends the plan, the log and the readings ([#573](https://github.com/tkint/coach-poulpy/issues/573)), the engine's phase events are written beside the log, and the account export on the server builds its .FIT files from them.
 
 ## Devices
 
