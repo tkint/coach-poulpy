@@ -132,8 +132,16 @@ _Avoid_: Execution, activity, workout log, training
 In code, the header of a session (its id, source, start and end, workout and notes) is a `SessionRecord`; `Session` is the engine's state machine that folds the event log.
 
 **Session event**:
-One thing that happened during a session (a phase started, a set logged, a pause, a sample), stored in order and never changed.
+One thing that happened during a session (a set done with its values, a set skipped, a rest, a pause), stored in order and never changed. It names the planned occurrence it is about (ADR 0035).
 _Avoid_: Log entry
+
+**Session plan**:
+The copy of what was planned that a session keeps from its start, in its own format, so the session never needs its workout (ADR 0035). A free recording's plan starts empty and grows with each step.
+_Avoid_: Snapshot (in screens), workout copy
+
+**Occurrence**:
+One planned step or set at one place in a session plan, with its own id: the second run of an interval repeat and the third are two occurrences. Session events and readings refer to occurrences.
+_Avoid_: Slot, phase (that is the engine's timeline)
 
 **Session recap**:
 What opening a finished session shows: its figures, then each part of the workout with the exercises actually done in it (sets, reps or time, load, what was skipped). It is built from the session's events and never edited. In code, `SessionRecap`.
