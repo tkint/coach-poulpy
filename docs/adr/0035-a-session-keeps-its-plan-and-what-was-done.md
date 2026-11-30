@@ -44,4 +44,14 @@ Not offered yet, but the model allows it: a correction is a new event that state
 - The player, Live and Record write the new events; the recap, statistics, achievements, the FIT file and the share card read the derived tables.
 - "Create a workout" works from any session: from the plan, from what was done (skipped sets left out), or a mix.
 - Sync sends the snapshot with the session's header and the events as today; readings sync in batches.
-- What to do with the sessions recorded before this change is decided with the migration, not here.
+
+## Sessions recorded before this change
+
+They are migrated once, on the phone, when the app first opens with the new format:
+
+- **A session whose workout version still exists** gets that version as its plan snapshot, and its old events become events on occurrences, matched through the timeline that version compiles to. The values done are the planned ones, since nothing else was recorded.
+- **A free recording** gets an empty plan with one step per step ended. Its exercise is found from its title in the catalog, and is a walk when none matches.
+- **A session whose workout is gone** keeps its figures and gets an empty plan: there is nothing left to rebuild its steps from.
+- **Readings** move to the readings stream, linked to the occurrence of the phase they were taken in.
+
+The reader of the old format stays for one release, so a phone that syncs an old session from a phone not yet updated still migrates it. It is removed in a later release ([cleanup issue](https://github.com/tkint/coach-poulpy/issues/568)).
