@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,7 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -189,15 +187,20 @@ private fun ConnectedChip(count: Int, onClick: () -> Unit) {
 
 @Composable
 private fun NothingConnected(onManageDevices: () -> Unit) {
-    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(PoulpyRadius.lg), color = MaterialTheme.colorScheme.primaryContainer) {
+    Surface(
+        shape = RoundedCornerShape(PoulpyRadius.lg),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(
             Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Image(painterResource(R.drawable.poulpy_pose_standing_tall), contentDescription = null, modifier = Modifier.size(72.dp))
-            Text(stringResource(R.string.live_emptyTitle), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-            Text(stringResource(R.string.live_emptyBody), textAlign = TextAlign.Center)
+            // The error takes the loader's place: crimson with an icon.
+            Icon(Lucide.CircleExclamationPoint, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
+            Text(stringResource(R.string.live_emptyTitle), fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.live_emptyBody), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
             PoulpyButton(onClick = onManageDevices, size = PoulpyButtonSize.Lg) {
                 Text(stringResource(R.string.live_manageDevices))
             }

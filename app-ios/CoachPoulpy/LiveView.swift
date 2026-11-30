@@ -179,21 +179,26 @@ struct LiveView: View {
 
     private var isNothingConnected: Bool { state.connection == .empty && state.recording == nil }
 
+    private var isNothingConnected: Bool { state.connection == .empty && state.recording == nil }
+
     private var nothingConnected: some View {
         VStack(spacing: 10) {
-            Image("PoulpyPoseStandingTall").resizable().scaledToFit().frame(width: 72, height: 72).accessibilityHidden(true)
-            Text("live.emptyTitle").font(.custom(PoulpyFontFace.nunitoExtraBold, size: 16, relativeTo: .body)).multilineTextAlignment(.center)
-            Text("live.emptyBody").multilineTextAlignment(.center)
+            // The error takes the loader's place: crimson with an icon.
+            LucideIcon(.circleExclamationPoint, size: 48).foregroundStyle(PoulpyColor.error).accessibilityHidden(true)
+            Text("live.emptyTitle")
+                .font(.custom(PoulpyFontFace.nunitoExtraBold, size: 16, relativeTo: .body))
+                .multilineTextAlignment(.center)
+            Text("live.emptyBody").foregroundStyle(PoulpyColor.onSurfaceVariant).multilineTextAlignment(.center)
             Button(action: onManageDevices) {
                 Text("live.manageDevices")
             }
             .buttonStyle(PoulpyButtonStyle(.primary, size: .lg))
         }
-        .foregroundStyle(PoulpyColor.onPrimaryContainer)
         .padding(.horizontal, 14)
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
-        .background(PoulpyColor.primaryContainer, in: RoundedRectangle(cornerRadius: PoulpyRadius.lg))
+        .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.lg))
+        .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.lg).stroke(PoulpyColor.outline))
     }
 
     private var beltBanner: some View {
