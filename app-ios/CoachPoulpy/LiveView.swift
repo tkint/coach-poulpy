@@ -179,8 +179,6 @@ struct LiveView: View {
 
     private var isNothingConnected: Bool { state.connection == .empty && state.recording == nil }
 
-    private var isNothingConnected: Bool { state.connection == .empty && state.recording == nil }
-
     private var nothingConnected: some View {
         VStack(spacing: 10) {
             // The error takes the loader's place: crimson with an icon.
