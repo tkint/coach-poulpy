@@ -139,7 +139,7 @@ internal class SessionLogRecorder private constructor(
 /** The plan of a session that follows [workout], each exercise as the catalog has it now. */
 internal fun Catalog.planOf(workout: Workout): SessionPlan = SessionPlan.of(workout, exercises.associateBy { it.slug })
 
-private fun Catalog.planned(slug: ExerciseSlug): PlannedExercise = this[slug]?.let(PlannedExercise::of) ?: PlannedExercise(slug)
+internal fun Catalog.planned(slug: ExerciseSlug): PlannedExercise = this[slug]?.let(PlannedExercise::of) ?: PlannedExercise(slug)
 
 /**
  * Pauses [session], reopened after the app was closed, if it was running: at the last second it is known to have been

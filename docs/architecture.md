@@ -131,6 +131,17 @@ The history rows, the session recap, statistics, achievements, the share card an
 
 Sync carries the plan with the session's header, each log entry and each batch of readings as it is written, and the phone that pulls them writes its derived tables from them ([Sync](./sync.md#how-each-kind-of-change-merges)). The checkpoint stays on the phone. The engine's phase events are still written and synced beside the log, and the account export on the server builds its .FIT files from them.
 
+#### Sessions recorded before the plan and the log
+
+A session with no plan is moved onto one when the app opens, and after each sync, which may bring old sessions from a phone not yet updated (`SessionMigration`, [#572](https://github.com/tkint/coach-poulpy/issues/572)). It runs the old phase events through the same translator as a live session, so the result is what a session recorded today would hold. Four cases:
+
+- **Its workout version is still on the phone.** That version becomes the plan, and the events land on its occurrences. The values done are the planned ones, apart from the time a timed set took, since nothing else was kept.
+- **It is a free recording.** The plan is empty and each step ended becomes a step. The exercise is the catalog entry whose name, in any language, is the session's title, and a walk when none matches.
+- **Its workout is gone.** The plan is empty and the log keeps the start, the pauses, the end and the readings. Its saved figures stay as they were.
+- **It has readings.** They move to the readings table, linked to the set or rest they were taken in.
+
+Each session is migrated in one transaction, once, and a session with a plan is never touched again. A session left open is migrated only when the app opens, never after a sync, whose events may not all be there yet. Occurrence ids come from a counter, so every phone gives the same ids to the same session. The old events stay in place for the old-format reader, which goes in a later release ([#568](https://github.com/tkint/coach-poulpy/issues/568)).
+
 ## Devices
 
 ```mermaid

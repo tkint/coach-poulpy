@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
@@ -127,6 +128,8 @@ class AccountModel(
     /** True while a guided session plays or Live records: Email confirmed waits until it ends. */
     training: Flow<Boolean> = flowOf(false),
     private val clock: Clock = Clock.System,
+    /** Called each time a sync finishes: it may have brought sessions recorded before ADR 0035, to migrate (#572). */
+    private val afterSync: () -> Unit = {},
 ) {
     val sync = SyncClient(
         store, memory, RemoteSyncServer(client), deviceName, languageCode, scope,
@@ -390,6 +393,7 @@ class AccountModel(
         stopSyncing(keepUpload = true)
         syncing = sync.start()
         watching = scope.launch {
+            launch { sync.lastSyncedAt.drop(1).collect { afterSync() } }
             combine(store.outboxSize(), sync.lastSyncedAt) { waiting, last -> waiting to last }.collect { (waiting, last) ->
                 _state.update { current ->
                     if (current is AccountState.SignedIn) current.copy(waiting = waiting, lastSyncedAt = last) else current
