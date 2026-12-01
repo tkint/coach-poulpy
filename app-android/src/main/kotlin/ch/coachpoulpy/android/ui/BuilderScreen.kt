@@ -95,13 +95,14 @@ import ch.coachpoulpy.shared.WorkoutImport
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BuilderScreen(graph: AppGraph, language: String, workoutId: String?, onClose: () -> Unit, newFormat: WorkoutFormat? = null, firstExercise: String? = null, copyOf: String? = null, importing: WorkoutImport? = null) {
-    val model = remember(graph, language, workoutId, copyOf, importing, newFormat) {
+fun BuilderScreen(graph: AppGraph, language: String, workoutId: String?, onClose: () -> Unit, newFormat: WorkoutFormat? = null, firstExercise: String? = null, copyOf: String? = null, importing: WorkoutImport? = null, fromSession: String? = null) {
+    val model = remember(graph, language, workoutId, copyOf, importing, newFormat, fromSession) {
         importing?.builder()
             ?: copyOf?.let { graph.duplicateWorkout(it, language) }
+            ?: fromSession?.let { graph.workoutFromSession(it, language) }
             ?: workoutId?.let { graph.editWorkout(it, language) }
             ?: newFormat?.let { format -> firstExercise?.let { graph.createWorkoutWith(format, it, language) } ?: graph.createWorkout(format, language) }
-            ?: error("A builder opens on a workout, a copy, an import or a new one with its format")
+            ?: error("A builder opens on a workout, a copy, an import, a session or a new one with its format")
     }
     DisposableEffect(model) { onDispose { model.close() } }
     val state by model.state.collectAsStateWithLifecycle()

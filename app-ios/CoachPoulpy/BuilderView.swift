@@ -19,8 +19,9 @@ struct BuilderView: View {
     @Environment(\.dismiss) private var dismiss
 
     /// [newFormat] starts a new workout in that format, and [firstExercise] makes it already hold that exercise, from an exercise page;
-    /// [copyOf] starts an unsaved copy of that workout; [importing] starts the workout of a file opened from another app.
-    init(graph: AppGraph, workoutId: String?, newFormat: WorkoutFormat? = nil, firstExercise: String? = nil, copyOf: String? = nil, importing: WorkoutImport? = nil) {
+    /// [copyOf] starts an unsaved copy of that workout; [importing] starts the workout of a file opened from another app;
+    /// [fromSession] starts an unsaved workout of what that session did.
+    init(graph: AppGraph, workoutId: String?, newFormat: WorkoutFormat? = nil, firstExercise: String? = nil, copyOf: String? = nil, importing: WorkoutImport? = nil, fromSession: String? = nil) {
         self.graph = graph
         _builder = StateObject(wrappedValue: {
             let language = Language.code
@@ -29,6 +30,8 @@ struct BuilderView: View {
                 model = imported
             } else if let copyOf, let copy = graph.duplicateWorkout(workoutId: copyOf, languageCode: language) {
                 model = copy
+            } else if let fromSession, let done = graph.workoutFromSession(sessionId: fromSession, languageCode: language) {
+                model = done
             } else if let workoutId, let edit = graph.editWorkout(workoutId: workoutId, languageCode: language) {
                 model = edit
             } else if let newFormat, let firstExercise {
@@ -36,7 +39,7 @@ struct BuilderView: View {
             } else if let newFormat {
                 model = graph.createWorkout(format: newFormat, languageCode: language)
             } else {
-                fatalError("A builder opens on a workout, a copy, an import or a new one with its format")
+                fatalError("A builder opens on a workout, a copy, an import, a session or a new one with its format")
             }
             return Observed(model, current: model.current, watch: model.watch, close: { $0.close() })
         }())
