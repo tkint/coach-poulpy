@@ -127,7 +127,7 @@ The player and Live still run a session on the engine's compiled timeline. `Sess
 - **A free recording** starts with an empty plan; each step it reaches is added with its exercise and one open set.
 - **The clock** goes on while the phone sleeps: Android counts from `elapsedRealtime`, iOS from `CLOCK_MONOTONIC`. The checkpoint moves up every 5 seconds, and readings are written at the checkpoint or 10 at a time.
 
-Until the recap, statistics and sync read the log ([#571](https://github.com/tkint/coach-poulpy/issues/571), [#573](https://github.com/tkint/coach-poulpy/issues/573)), the engine's phase events are written beside it.
+Sync carries the plan with the session's header, each log entry and each batch of readings as it is written, and the phone that pulls them writes its derived tables from them ([Sync](./sync.md#how-each-kind-of-change-merges)). The checkpoint stays on the phone. Until the recap and statistics read the log ([#571](https://github.com/tkint/coach-poulpy/issues/571)), the engine's phase events are written and synced beside it.
 
 ## Devices
 

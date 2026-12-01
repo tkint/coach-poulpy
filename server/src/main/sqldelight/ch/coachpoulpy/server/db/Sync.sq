@@ -12,20 +12,26 @@ sessionById:
 SELECT * FROM session WHERE account_id = :accountId AND id = :id;
 
 insertSession:
-INSERT INTO session (account_id, id, source, started_at, ended_at, workout_id, workout_version, title, format, totals, change_number)
-VALUES (:accountId, :id, :source, :startedAt, :endedAt, :workoutId, :workoutVersion, :title, :format, CAST(:totals AS JSONB), :changeNumber);
+INSERT INTO session (account_id, id, source, started_at, ended_at, workout_id, workout_version, title, format, totals, plan_version, plan, change_number)
+VALUES (:accountId, :id, :source, :startedAt, :endedAt, :workoutId, :workoutVersion, :title, :format, CAST(:totals AS JSONB), :planVersion, CAST(:plan AS JSONB), :changeNumber);
 
+-- The caller passes the plan already kept when the header brings none.
 updateSession:
 UPDATE session SET source = :source, started_at = :startedAt, ended_at = :endedAt, workout_id = :workoutId,
-    workout_version = :workoutVersion, title = :title, format = :format, totals = CAST(:totals AS JSONB), change_number = :changeNumber
+    workout_version = :workoutVersion, title = :title, format = :format, totals = CAST(:totals AS JSONB),
+    plan_version = :planVersion, plan = CAST(:plan AS JSONB), change_number = :changeNumber
 WHERE account_id = :accountId AND id = :id;
 
 markSessionDeleted:
-UPDATE session SET deleted_at = :deletedAt, change_number = :changeNumber, totals = NULL, title = NULL
+UPDATE session SET deleted_at = :deletedAt, change_number = :changeNumber, totals = NULL, title = NULL, plan_version = NULL, plan = NULL
 WHERE account_id = :accountId AND id = :id;
 
-deleteEvents:
-DELETE FROM session_event WHERE account_id = :accountId AND session_id = :sessionId;
+-- A deleted session keeps nothing of what was done: its events, log and readings.
+deleteEvents {
+    DELETE FROM session_event WHERE account_id = :accountId AND session_id = :sessionId;
+    DELETE FROM session_log WHERE account_id = :accountId AND session_id = :sessionId;
+    DELETE FROM session_reading WHERE account_id = :accountId AND session_id = :sessionId;
+}
 
 hasEvent:
 SELECT EXISTS (SELECT 1 FROM session_event WHERE account_id = :accountId AND session_id = :sessionId AND seq = :seq);
@@ -35,12 +41,35 @@ INSERT INTO session_event (account_id, session_id, seq, at, payload, change_numb
 VALUES (:accountId, :sessionId, :seq, :at, CAST(:payload AS JSONB), :changeNumber);
 
 sessionsAfter:
-SELECT id, source, started_at, ended_at, workout_id, workout_version, title, format, CAST(totals AS TEXT) AS totals, deleted_at, change_number
+SELECT id, source, started_at, ended_at, workout_id, workout_version, title, format, CAST(totals AS TEXT) AS totals,
+    plan_version, CAST(plan AS TEXT) AS plan, deleted_at, change_number
 FROM session WHERE account_id = :accountId AND change_number > :after ORDER BY change_number LIMIT :limit;
 
 eventsAfter:
 SELECT session_id, seq, at, CAST(payload AS TEXT) AS payload, change_number
 FROM session_event WHERE account_id = :accountId AND change_number > :after ORDER BY change_number LIMIT :limit;
+
+hasLogEntry:
+SELECT EXISTS (SELECT 1 FROM session_log WHERE account_id = :accountId AND session_id = :sessionId AND seq = :seq);
+
+insertLogEntry:
+INSERT INTO session_log (account_id, session_id, seq, kind, version, at, elapsed_ms, payload, change_number)
+VALUES (:accountId, :sessionId, :seq, :kind, :version, :at, :elapsedMs, CAST(:payload AS JSONB), :changeNumber);
+
+logAfter:
+SELECT session_id, seq, kind, version, at, elapsed_ms, CAST(payload AS TEXT) AS payload, change_number
+FROM session_log WHERE account_id = :accountId AND change_number > :after ORDER BY change_number LIMIT :limit;
+
+hasReading:
+SELECT EXISTS (SELECT 1 FROM session_reading WHERE account_id = :accountId AND session_id = :sessionId AND seq = :seq);
+
+insertReading:
+INSERT INTO session_reading (account_id, session_id, seq, reading, change_number)
+VALUES (:accountId, :sessionId, :seq, CAST(:reading AS JSONB), :changeNumber);
+
+readingsAfter:
+SELECT session_id, CAST(reading AS TEXT) AS reading, change_number
+FROM session_reading WHERE account_id = :accountId AND change_number > :after ORDER BY change_number LIMIT :limit;
 
 workoutVersion:
 SELECT CAST(content AS TEXT) FROM workout_version WHERE account_id = :accountId AND workout_id = :workoutId AND version = :version;
