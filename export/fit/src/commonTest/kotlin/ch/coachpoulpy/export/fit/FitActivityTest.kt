@@ -64,14 +64,6 @@ class FitActivityTest {
         SessionEvent.Finished(t0 + 245.seconds),
     )
 
-    private fun encode(events: List<SessionEvent>, workout: Workout, sport: FitSport, utcOffsetSeconds: Int = 0) =
-        decodeFit(assertNotNull(FitActivity.encode(events, compiler.compile(workout), workout, sport, serialNumber = 42, utcOffsetSeconds = utcOffsetSeconds)))
-
-    @Test
-    fun aSessionNeverStartedHasNoFile() {
-        assertNull(FitActivity.encode(emptyList(), compiler.compile(strength), strength, FitSport.STRENGTH_TRAINING, serialNumber = 1))
-    }
-
     @Test
     fun theFileOpensWithItsIdAndEndsWithTheSessionAndTheActivity() {
         val messages = encode(strengthEvents(), strength, FitSport.STRENGTH_TRAINING, utcOffsetSeconds = 3600)
@@ -210,8 +202,8 @@ class FitActivityTest {
         assertEquals(20000L, messages.of(18).single().fields[9])
     }
 
-    /** The file of a session of ADR 0035, written by the translator from the engine's [events]; [tweak] changes what the log says. */
-    private fun encodeLog(events: List<SessionEvent>, workout: Workout, sport: FitSport, tweak: (SessionLogEvent) -> SessionLogEvent = { it }): List<DecodedMessage> {
+    /** The file of a session, written by the translator from the engine's [events]; [tweak] changes what the log says. */
+    private fun encode(events: List<SessionEvent>, workout: Workout, sport: FitSport, utcOffsetSeconds: Int = 0, tweak: (SessionLogEvent) -> SessionLogEvent = { it }): List<DecodedMessage> {
         val plan = SessionPlan.of(workout, emptyMap())
         val translator = SessionLogTranslator(compiler.compile(workout), plan)
         val log = mutableListOf<SessionLogEvent>()
@@ -227,27 +219,21 @@ class FitActivityTest {
             }
         }
         val kept = log.map(tweak)
-        val bytes = FitActivity.encode(kept, SessionDone.of(plan, kept), plan.run(kept), readings, sport, serialNumber = 42)
+        val bytes = FitActivity.encode(kept, SessionDone.of(plan, kept), plan.run(kept), readings, sport, serialNumber = 42, utcOffsetSeconds = utcOffsetSeconds)
         return decodeFit(assertNotNull(bytes))
-    }
-
-    @Test
-    fun aSessionOfTheNewFormatWritesTheFileTheOldOneDid() {
-        assertEquals(encode(strengthEvents(), strength, FitSport.STRENGTH_TRAINING), encodeLog(strengthEvents(), strength, FitSport.STRENGTH_TRAINING))
-        assertEquals(encode(treadmillEvents(), intervals, FitSport.TREADMILL_RUNNING), encodeLog(treadmillEvents(), intervals, FitSport.TREADMILL_RUNNING))
     }
 
     @Test
     fun theRepsAndWeightDoneAreWhatASetCarries() {
         var first = true
-        val messages = encodeLog(strengthEvents(), strength, FitSport.STRENGTH_TRAINING) { event ->
+        val messages = encode(strengthEvents(), strength, FitSport.STRENGTH_TRAINING, tweak = { event ->
             if (event is SessionLogEvent.SetDone && first) {
                 first = false
                 event.copy(done = event.done.copy(reps = 7, load = Load.Kilograms(18.0)))
             } else {
                 event
             }
-        }
+        })
 
         val sets = messages.of(225).map { it.fields }
         assertEquals(listOf(7L, null, 10L, null, null), sets.map { it[3] })
@@ -255,7 +241,7 @@ class FitActivityTest {
     }
 
     @Test
-    fun aSessionNeverStartedInTheNewFormatHasNoFile() {
+    fun aSessionNeverStartedHasNoFile() {
         val plan = SessionPlan.of(strength, emptyMap())
         assertNull(FitActivity.encode(emptyList(), SessionDone.of(plan, emptyList()), plan, emptyList(), FitSport.STRENGTH_TRAINING, serialNumber = 1))
     }
