@@ -1,6 +1,8 @@
 package ch.coachpoulpy.export.fit
 
+import ch.coachpoulpy.core.engine.SessionDone
 import ch.coachpoulpy.core.engine.SessionEvent
+import ch.coachpoulpy.core.engine.SessionLogTranslator
 import ch.coachpoulpy.core.engine.TimelineCompiler
 import ch.coachpoulpy.core.model.DeviceMetrics
 import ch.coachpoulpy.core.model.ExerciseSlug
@@ -10,6 +12,9 @@ import ch.coachpoulpy.core.model.Part
 import ch.coachpoulpy.core.model.PartId
 import ch.coachpoulpy.core.model.PartKind
 import ch.coachpoulpy.core.model.Prescription
+import ch.coachpoulpy.core.model.Reading
+import ch.coachpoulpy.core.model.SessionLogEvent
+import ch.coachpoulpy.core.model.SessionPlan
 import ch.coachpoulpy.core.model.SetPrescription
 import ch.coachpoulpy.core.model.Step
 import ch.coachpoulpy.core.model.StepId
@@ -205,4 +210,53 @@ class FitActivityTest {
         assertEquals(20000L, messages.of(18).single().fields[9])
     }
 
+    /** The file of a session of ADR 0035, written by the translator from the engine's [events]; [tweak] changes what the log says. */
+    private fun encodeLog(events: List<SessionEvent>, workout: Workout, sport: FitSport, tweak: (SessionLogEvent) -> SessionLogEvent = { it }): List<DecodedMessage> {
+        val plan = SessionPlan.of(workout, emptyMap())
+        val translator = SessionLogTranslator(compiler.compile(workout), plan)
+        val log = mutableListOf<SessionLogEvent>()
+        val readings = mutableListOf<Reading>()
+        events.forEach { event ->
+            val elapsed = event.at - t0
+            if (event is SessionEvent.Sample) {
+                val (added, reading) = translator.reading(event.at, elapsed, event.metrics)
+                log += added
+                readings += reading
+            } else {
+                log += translator.translate(event, elapsed)
+            }
+        }
+        val kept = log.map(tweak)
+        val bytes = FitActivity.encode(kept, SessionDone.of(plan, kept), plan.run(kept), readings, sport, serialNumber = 42)
+        return decodeFit(assertNotNull(bytes))
+    }
+
+    @Test
+    fun aSessionOfTheNewFormatWritesTheFileTheOldOneDid() {
+        assertEquals(encode(strengthEvents(), strength, FitSport.STRENGTH_TRAINING), encodeLog(strengthEvents(), strength, FitSport.STRENGTH_TRAINING))
+        assertEquals(encode(treadmillEvents(), intervals, FitSport.TREADMILL_RUNNING), encodeLog(treadmillEvents(), intervals, FitSport.TREADMILL_RUNNING))
+    }
+
+    @Test
+    fun theRepsAndWeightDoneAreWhatASetCarries() {
+        var first = true
+        val messages = encodeLog(strengthEvents(), strength, FitSport.STRENGTH_TRAINING) { event ->
+            if (event is SessionLogEvent.SetDone && first) {
+                first = false
+                event.copy(done = event.done.copy(reps = 7, load = Load.Kilograms(18.0)))
+            } else {
+                event
+            }
+        }
+
+        val sets = messages.of(225).map { it.fields }
+        assertEquals(listOf(7L, null, 10L, null, null), sets.map { it[3] })
+        assertEquals(listOf(288L, null, 256L, null, null), sets.map { it[4] })
+    }
+
+    @Test
+    fun aSessionNeverStartedInTheNewFormatHasNoFile() {
+        val plan = SessionPlan.of(strength, emptyMap())
+        assertNull(FitActivity.encode(emptyList(), SessionDone.of(plan, emptyList()), plan, emptyList(), FitSport.STRENGTH_TRAINING, serialNumber = 1))
+    }
 }

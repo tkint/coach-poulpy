@@ -191,7 +191,7 @@ class HomeModel internal constructor(
             next = next,
             hasWorkouts = workouts.isNotEmpty(),
             past = diaryTimeline(rows, now, zone),
-            achievements = ledger?.let { AchievementsUi(it.earned(Badges.earnedFrom(rows, walkPlansOf(sessions, store, catalog)))) } ?: AchievementsUi(),
+            achievements = ledger?.let { AchievementsUi(it.earned(Badges.earnedFrom(rows, walkPlansOf(sessions, store)))) } ?: AchievementsUi(),
         )
     }
 

@@ -378,7 +378,7 @@ class LiveModel(
         }
         val last = events.lastOrNull()
         if (timeline == null || last == null || Session(timeline, events).state(last.at).status == SessionState.Status.FINISHED) {
-            store.closeLeftOpen(record, timeline ?: store.timelineOf(record, compiler))
+            store.closeLeftOpen(record)
             return
         }
         val log = SessionLogRecorder.reopen(store, id, timeline, events, catalog(), clock, time)
@@ -887,7 +887,7 @@ class LiveModel(
         recording = null
         finished.ticker?.cancel()
         store.finishSession(finished.sessionId, at)
-        store.saveTotals(finished.sessionId, sessionTotals(finished.session.events, finished.timeline))
+        store.saveSessionTotals(finished.sessionId)
         val summary = TreadmillSummary.of(finished.timeline, finished.session.events)
         _state.update { it.copy(recording = null, finishPrompt = null, summary = summary.toUi(finished.session.events)) }
     }

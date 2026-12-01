@@ -1,21 +1,21 @@
 package ch.coachpoulpy.shared
 
-import ch.coachpoulpy.catalog.Catalog
-import ch.coachpoulpy.core.engine.Phase
-import ch.coachpoulpy.core.engine.SessionEvent
-import ch.coachpoulpy.core.engine.TimelineCompiler
-import ch.coachpoulpy.core.engine.covering
+import ch.coachpoulpy.core.engine.RestDone
+import ch.coachpoulpy.core.engine.SetDone
+import ch.coachpoulpy.core.engine.SetStatus
 import ch.coachpoulpy.core.model.Load
 import ch.coachpoulpy.core.model.MovementPattern
 import ch.coachpoulpy.core.model.MuscleGroup
 import ch.coachpoulpy.core.model.PartKind
-import ch.coachpoulpy.core.model.Step
+import ch.coachpoulpy.core.model.PlannedItem
+import ch.coachpoulpy.core.model.PlannedPart
 import ch.coachpoulpy.core.model.Target
-import ch.coachpoulpy.core.model.Workout
 import ch.coachpoulpy.core.model.WorkoutFormat
 import ch.coachpoulpy.data.local.LocalStore
-import ch.coachpoulpy.types.treadmill.TreadmillSummary
+import ch.coachpoulpy.data.local.StoredSession
+import ch.coachpoulpy.types.treadmill.ReadingsSummary
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 /** One figure of the recap, for example "Duration" and "31:40". */
 data class RecapTile(val label: String, val value: String)
@@ -39,8 +39,8 @@ data class RecapPart(val key: String, val kind: PartKind, val name: String, val 
 
 /**
  * What opening a finished session shows (`session-recap-*` mockups): the figures, then the exercises it went through
- * grouped by part. [parts] is empty when there is nothing to list (a free run, a session whose workout is gone), so
- * the screen keeps the figures alone. Decided here, from the session's event log, so Android and iOS draw the same recap.
+ * grouped by part. [parts] is empty when there is nothing to list (a free run, a session with no plan), so
+ * the screen keeps the figures alone. Decided here, from the session's plan and log (ADR 0035), so Android and iOS draw the same recap.
  */
 data class SessionRecap(
     val id: String,
@@ -60,11 +60,12 @@ data class SessionRecap(
     val muscles: WorkoutMuscles = WorkoutMuscles.NONE,
 )
 
-/** Builds the recap of a finished session from what the phone kept: its events, its workout and its plan. */
+/**
+ * Builds the recap of a finished session from what the phone kept: its plan, its log and its readings (ADR 0035).
+ * It never reads the workout or the catalog, so deleting a workout leaves its sessions' recaps as they were.
+ */
 internal class SessionRecaps(
     private val store: LocalStore,
-    private val compiler: TimelineCompiler,
-    private val catalog: Catalog,
     private val languageCode: String,
     private val units: () -> UnitSystem,
 ) {
@@ -72,50 +73,42 @@ internal class SessionRecaps(
 
     /** Null when the session is gone or has not finished. */
     fun recap(sessionId: String): SessionRecap? {
-        val stored = store.finishedSession(sessionId) ?: return null
-        val events = store.events(sessionId)
-        val workout = stored.record.workout?.let { store.workout(it.workoutId, it.version) }
-        val timeline = sessionTimeline(stored, workout, compiler)
-        val totals = stored.totals ?: sessionTotals(events, timeline)
+        val recorded = store.recordedSession(sessionId)
+        val stored = (store.finishedSession(sessionId) ?: return null).named(recorded)
+        val totals = recorded?.let(::sessionTotals) ?: stored.totals ?: return null
         val row = sessionRow(stored, totals, labels)
-        val phases = timeline?.covering(events)?.phases.orEmpty()
-        val done = events.mapNotNull { (it as? SessionEvent.PhaseCompleted)?.phaseIndex }.toSet()
-        val skipped = events.mapNotNull { (it as? SessionEvent.PhaseSkipped)?.phaseIndex }.toSet()
-        val machine = if (timeline != null && events.any { it is SessionEvent.Sample }) TreadmillSummary.of(timeline, events) else null
-        val format = stored.format ?: workout?.format
+        // A free recording keeps the figures alone until the "Free recording" mockup (#223) is agreed.
+        val listed = recorded?.takeIf { it.plan.workout != null }
+        val steps = listed?.let(::stepsOf).orEmpty()
         // A walk or a run is made of steps, not exercises.
-        val walksOnly = workout?.steps?.flatMap { it.exerciseSteps() }?.let { steps -> steps.isNotEmpty() && steps.all { it.exercise.isWalkOrRun(catalog) } } == true
-        val parts = workout?.let { listing(it, phases, done, skipped, machine, phaseMillis(events, phases), walksOnly) }.orEmpty()
+        val walksOnly = recorded?.walksAndRunsOnly == true
         return SessionRecap(
             id = row.id,
             title = row.title,
             formatLabel = row.formatLabel,
             startedAtMillis = row.startedAtMillis,
             kind = row.kind,
-            tiles = tiles(row, format, phases, done, skipped),
+            tiles = tiles(row, stored.format, recorded),
             listTitle = if (walksOnly) DomainText.recapListSteps(languageCode) else DomainText.recapListExercises(languageCode),
-            parts = parts,
-            muscles = workout?.let { musclesWorked(it, phases, done) } ?: WorkoutMuscles.NONE,
+            parts = listed?.let { listing(it, steps, walksOnly) }.orEmpty(),
+            muscles = listed?.let(::musclesWorked) ?: WorkoutMuscles.NONE,
         )
     }
 
-    /** The sets done in the work part, by muscle group; walks and runs and exercises the catalog lost add nothing. */
-    private fun musclesWorked(workout: Workout, phases: List<Phase>, done: Set<Int>): WorkoutMuscles {
+    /** The sets done in the work part, by muscle group; walks and runs add nothing. */
+    private fun musclesWorked(recorded: RecordedSession): WorkoutMuscles {
         val sets = linkedMapOf<MuscleGroup, Int>()
-        workout.parts.filter { it.kind == PartKind.WORK }.flatMap { part -> part.steps.flatMap { it.exerciseSteps() } }
-            .filterNot { it.exercise.isWalkOrRun(catalog) }
-            .forEach { step ->
-                val count = phases.indices.count { (phases[it] as? Phase.Work)?.step == step.id && it in done }
-                if (count > 0) catalog[step.exercise]?.muscleGroups.orEmpty().forEach { sets[it] = (sets[it] ?: 0) + count }
-            }
+        recorded.done.sets
+            .filter { it.part == PartKind.WORK && it.status != SetStatus.SKIPPED && !recorded.isWalkOrRun(it.exercise) }
+            .forEach { set -> recorded.run.exercise(set.exercise)?.muscleGroups.orEmpty().forEach { sets[it] = (sets[it] ?: 0) + 1 } }
         return WorkoutMuscles.of(sets, labels)
     }
 
-    private fun tiles(row: SessionRow, format: WorkoutFormat?, phases: List<Phase>, done: Set<Int>, skipped: Set<Int>) = buildList {
+    private fun tiles(row: SessionRow, format: WorkoutFormat?, recorded: RecordedSession?) = buildList {
         val treadmill = row.kind == SessionKind.TREADMILL
         add(RecapTile(if (treadmill) DomainText.recapTileTime(languageCode) else DomainText.recapTileDuration(languageCode), ShareCard.clock(row.activeSeconds)))
         if (!treadmill && row.setsDone != null) {
-            val rounds = if (format == WorkoutFormat.CIRCUIT) rounds(phases, done + skipped) else null
+            val rounds = if (format == WorkoutFormat.CIRCUIT) recorded?.let(::rounds) else null
             if (rounds != null) {
                 add(RecapTile(DomainText.recapTileRounds(languageCode), "${rounds.first} / ${rounds.second}"))
             } else {
@@ -132,107 +125,121 @@ internal class SessionRecaps(
     }
 
     /** Rounds all of whose sets ended, out of the rounds the repeat runs; null when the plan repeats nothing. */
-    private fun rounds(phases: List<Phase>, ended: Set<Int>): Pair<Int, Int>? {
-        val work = phases.withIndex().mapNotNull { (index, phase) -> (phase as? Phase.Work)?.let { index to it } }
-        val planned = work.maxOfOrNull { it.second.rounds } ?: return null
+    private fun rounds(recorded: RecordedSession): Pair<Int, Int>? {
+        val repeated = recorded.plannedSets.filter { it.round != null }
+        val planned = repeated.maxOfOrNull { it.round!! } ?: return null
         if (planned < 2) return null
-        val repeated = work.filter { it.second.rounds == planned }
-        val finished = (1..planned).count { round -> repeated.filter { it.second.round == round }.let { set -> set.isNotEmpty() && set.all { it.first in ended } } }
+        val ended = recorded.done.sets.map { it.set }.toSet()
+        val finished = (1..planned).count { round -> repeated.filter { it.round == round }.let { set -> set.isNotEmpty() && set.all { it.id in ended } } }
         return finished to planned
     }
 
-    private fun listing(
-        workout: Workout,
-        phases: List<Phase>,
-        done: Set<Int>,
-        skipped: Set<Int>,
-        machine: TreadmillSummary?,
-        millis: Map<Int, Long>,
-        walksOnly: Boolean,
-    ): List<RecapPart> {
-        return workout.parts.mapNotNull { part ->
-            val steps = part.steps.flatMap { it.exerciseSteps() }.mapNotNull { step ->
-                val own = phases.indices.filter { (phases[it] as? Phase.Work)?.step == step.id }
-                val ended = own.filter { it in done || it in skipped }
-                if (ended.isEmpty()) null else Triple(step, own, ended)
+    /** One exercise step of the run plan with every place it has: one for each round of a repeat it is in. */
+    private class RecapStep(val key: String, val part: PartKind, val exercise: PlannedItem.Exercise, val occurrences: List<PlannedItem.Exercise>)
+
+    /** The exercise steps of the plan as it was run, in order; the rounds of one step of a repeat are one entry. */
+    private fun stepsOf(recorded: RecordedSession): List<RecapStep> = recorded.run.parts.flatMap { part ->
+        part.exerciseItems().groupBy { it.step?.value ?: it.id.value }.map { (key, items) -> RecapStep(key, part.kind, items.first(), items) }
+    }
+
+    private fun PlannedPart.exerciseItems(): List<PlannedItem.Exercise> = items.flatMap { it.exerciseItems() }
+
+    private fun PlannedItem.exerciseItems(): List<PlannedItem.Exercise> = when (this) {
+        is PlannedItem.Exercise -> listOf(this)
+        is PlannedItem.Rest -> emptyList()
+        is PlannedItem.Repeat -> rounds.flatMap { round -> round.items.flatMap { it.exerciseItems() } }
+    }
+
+    private fun listing(recorded: RecordedSession, steps: List<RecapStep>, walksOnly: Boolean): List<RecapPart> {
+        val setsByStep = recorded.done.sets.groupBy { it.step }
+        val shown = steps.map { step -> step to step.occurrences.flatMap { setsByStep[it.id].orEmpty() } }.filter { (_, ended) -> ended.isNotEmpty() }
+        return PartKind.entries.mapNotNull { kind ->
+            val inPart = shown.filter { (step, _) -> step.part == kind }
+            if (inPart.isEmpty()) return@mapNotNull null
+            val rows = inPart.flatMap { (step, ended) ->
+                if (recorded.isWalkOrRun(step.exercise.exercise)) walkRows(recorded, step, ended) else listOf(row(recorded, step, ended))
             }
-            if (steps.isEmpty()) return@mapNotNull null
-            val rows = steps.flatMap { (step, own, ended) ->
-                if (step.exercise.isWalkOrRun(catalog)) walkRows(step, ended, phases, done, machine, millis) else listOf(row(step, own, phases, done, skipped, millis))
-            }
-            val strength = steps.filterNot { it.first.exercise.isWalkOrRun(catalog) }
-            val summary = if (part.kind == PartKind.WORK && strength.isNotEmpty()) {
-                DomainText.recapSetsDone(languageCode, strength.sumOf { (_, own, _) -> own.count { it in done } }, strength.sumOf { it.second.size })
+            val strength = inPart.filterNot { (step, _) -> recorded.isWalkOrRun(step.exercise.exercise) }
+            val summary = if (kind == PartKind.WORK && strength.isNotEmpty()) {
+                DomainText.recapSetsDone(
+                    languageCode,
+                    strength.sumOf { (_, ended) -> ended.count { it.status != SetStatus.SKIPPED } },
+                    strength.sumOf { (step, _) -> step.occurrences.sumOf { it.sets.size } },
+                )
             } else {
                 null
             }
             RecapPart(
-                key = part.id.value,
-                kind = part.kind,
-                name = labels.part(part.kind),
-                summary = listOfNotNull(if (walksOnly) DomainText.countSteps(languageCode, steps.size) else labels.exercises(steps.size), summary).joinToString(" · "),
-                time = clock(steps.flatMap { it.third }.mapNotNull { millis[it] }.takeIf { it.isNotEmpty() }?.sum()),
+                key = kind.name,
+                kind = kind,
+                name = labels.part(kind),
+                summary = listOfNotNull(if (walksOnly) DomainText.countSteps(languageCode, inPart.size) else labels.exercises(inPart.size), summary).joinToString(" · "),
+                time = clock(inPart.sumOf { (_, ended) -> spent(recorded, ended) }),
                 rows = rows,
             )
         }
     }
 
-    /** "1:30" for [millis] rounded to the second, so a phase tapped through shows "0:00"; empty when the events say nothing. */
-    private fun clock(millis: Long?) = if (millis == null) "" else ShareCard.clock((millis + 500) / 1000)
+    /** "1:30" for [millis] rounded to the second, so a set tapped through shows "0:00". */
+    private fun clock(millis: Long) = ShareCard.clock((millis + 500) / 1000)
 
     /**
-     * Milliseconds spent per phase, without pauses: a phase runs from the end of the one before it to its own end. A rest
-     * counts for the work it follows, so an exercise's time includes the rests between its sets.
+     * Milliseconds spent on [sets], without pauses. A rest counts for the set it follows, so an exercise's time
+     * includes the rests between its sets and the one before the next round.
      */
-    private fun phaseMillis(events: List<SessionEvent>, phases: List<Phase>): Map<Int, Long> {
-        val start = events.firstOrNull { it is SessionEvent.Started }?.at ?: return emptyMap()
-        val end = events.lastOrNull { it is SessionEvent.Finished }?.at ?: events.maxOf { it.at }
-        val pauses = TreadmillSummary.pauses(events, end)
-        val ends = events.mapNotNull {
-            when (it) {
-                is SessionEvent.PhaseCompleted -> it.phaseIndex to it.at
-                is SessionEvent.PhaseSkipped -> it.phaseIndex to it.at
-                else -> null
-            }
-        }.toMap()
-        val result = mutableMapOf<Int, Long>()
-        var owner = -1
-        for (index in phases.indices) {
-            if (phases[index] is Phase.Work) owner = index
-            val to = ends[index] ?: continue
-            val from = if (index == 0) start else ends[index - 1] ?: continue
-            if (owner < 0 || from > to) continue
-            val paused = pauses.sumOf { (pausedAt, resumedAt) ->
-                (minOf(to, resumedAt) - maxOf(from, pausedAt)).coerceAtLeast(Duration.ZERO).inWholeMilliseconds
-            }
-            result[owner] = (result[owner] ?: 0L) + ((to - from).inWholeMilliseconds - paused).coerceAtLeast(0L)
-        }
-        return result
+    private fun spent(recorded: RecordedSession, sets: List<SetDone>): Long {
+        val own = sets.map { it.set }.toSet()
+        val rests = recorded.done.rests.filter { rest -> owner(recorded, rest)?.let { it in own } == true }
+        return sets.sumOf { it.active.inWholeMilliseconds } + rests.sumOf { it.active.inWholeMilliseconds }
     }
 
-    private fun name(step: Step.ExerciseStep) = catalog[step.exercise]?.let { labels.text(it.name) } ?: step.exercise.value
+    /** The set a rest belongs to: the one it follows, or else the last set that ended before it. */
+    private fun owner(recorded: RecordedSession, rest: RestDone) =
+        rest.follows ?: recorded.done.sets.lastOrNull { it.position < rest.position }?.set
+
+    private fun name(recorded: RecordedSession, step: RecapStep) =
+        recorded.run.exercise(step.exercise.exercise)?.name?.let(labels::text) ?: step.exercise.exercise.value
+
+    private fun pattern(recorded: RecordedSession, step: RecapStep): MovementPattern? = recorded.run.exercise(step.exercise.exercise)?.movementPattern
 
     /** An exercise: the sets done as "3 × 10", its load, and what was skipped. */
-    private fun row(step: Step.ExerciseStep, own: List<Int>, phases: List<Phase>, done: Set<Int>, skipped: Set<Int>, millis: Map<Int, Long>): RecapRow {
-        val works = own.filter { it in done }.map { phases[it] as Phase.Work }
-        val skips = own.count { it in skipped }
-        val loads = works.mapNotNull { (step.prescription.sets.getOrNull(it.setIndex)?.load as? Load.Kilograms)?.kg }.distinct()
-        val inRepeat = (phases[own.first()] as Phase.Work).rounds > 1
+    private fun row(recorded: RecordedSession, step: RecapStep, ended: List<SetDone>): RecapRow {
+        val done = ended.filter { it.status != SetStatus.SKIPPED }
+        val skips = ended.count { it.status == SetStatus.SKIPPED }
+        val loads = done.mapNotNull { ((it.done?.load ?: it.planned.load) as? Load.Kilograms)?.kg }.distinct()
+        val inRepeat = step.occurrences.size > 1
         return RecapRow(
-            key = step.id.value,
-            slug = step.exercise.value,
-            name = name(step),
-            pattern = catalog[step.exercise]?.movementPattern,
+            key = step.key,
+            slug = step.exercise.exercise.value,
+            name = name(recorded, step),
+            pattern = pattern(recorded, step),
             detail = listOfNotNull(
-                amount(works.map { it.target }),
+                amount(done.map(::shownTarget)),
                 loads.singleOrNull()?.let(labels::weight),
                 skips.takeIf { it > 0 }?.let { if (inRepeat) DomainText.recapSkippedRounds(languageCode, it) else DomainText.recapSkippedSets(languageCode, it) },
             ).joinToString(" · "),
-            time = clock(own.filter { it in done || it in skipped }.mapNotNull { millis[it] }.takeIf { it.isNotEmpty() }?.sum()),
+            time = clock(spent(recorded, ended)),
         )
     }
 
-    /** "12 reps", "3 × 12", "2 × 40 s"; sets with different targets are listed one after the other. */
+    /**
+     * What a set shows: the reps done, and for a timed or distance set its target, or what was done when it ended
+     * early. A set with no target says nothing here: the time on its row tells.
+     */
+    private fun shownTarget(set: SetDone): Target {
+        val target = set.planned.target
+        val values = set.done
+        return when {
+            target is Target.Reps -> Target.Reps(values?.reps ?: target.count)
+            set.status != SetStatus.ENDED_EARLY || values == null -> target
+            target is Target.Time -> values.duration?.let { Target.Time(it.inWholeSeconds.seconds) } ?: target
+            target is Target.Hold -> values.duration?.let { Target.Hold(it.inWholeSeconds.seconds) } ?: target
+            target is Target.Distance -> values.distanceMeters?.let { Target.Distance(it) } ?: target
+            else -> target
+        }
+    }
+
+    /** "12 reps", "3 × 12", "2 × 40 s"; sets with different amounts are listed one after the other. */
     private fun amount(targets: List<Target>): String? {
         val shown = targets.filter { it !is Target.Open }
         if (shown.isEmpty()) return null
@@ -242,25 +249,22 @@ internal class SessionRecaps(
     }
 
     /** A walk or a run is listed block by block, with what the machine reported for each. */
-    private fun walkRows(
-        step: Step.ExerciseStep,
-        ended: List<Int>,
-        phases: List<Phase>,
-        done: Set<Int>,
-        machine: TreadmillSummary?,
-        millis: Map<Int, Long>,
-    ): List<RecapRow> =
-        ended.mapIndexed { turn, index ->
-            val result = machine?.phases?.firstOrNull { it.phaseIndex == index }
-            val detail = if (index !in done) {
+    private fun walkRows(recorded: RecordedSession, step: RecapStep, ended: List<SetDone>): List<RecapRow> =
+        ended.mapIndexed { turn, set ->
+            val detail = if (set.status == SetStatus.SKIPPED) {
                 DomainText.recapSkippedStep(languageCode)
             } else {
+                val result = ReadingsSummary.during(recorded.readings, set.set)
                 listOfNotNull(
-                    result?.distanceMeters?.let { ShareCard.measure(Units.distance(it, units(), 1), languageCode) },
-                    result?.averageSpeedKmh?.let { ShareCard.measure(Units.speed(it, units()), languageCode) },
-                    result?.averageHeartRateBpm?.let { DomainText.recapBpm(languageCode, it) },
+                    (result.distanceMeters ?: set.done?.distanceMeters)?.let { ShareCard.measure(Units.distance(it, units(), 1), languageCode) },
+                    result.averageSpeedKmh?.let { ShareCard.measure(Units.speed(it, units()), languageCode) },
+                    result.averageHeartRateBpm?.let { DomainText.recapBpm(languageCode, it) },
                 ).joinToString(" · ")
             }
-            RecapRow("${step.id.value}-$turn", step.exercise.value, name(step), catalog[step.exercise]?.movementPattern, detail, clock(millis[index]))
+            RecapRow("${step.key}-$turn", step.exercise.exercise.value, name(recorded, step), pattern(recorded, step), detail, clock(spent(recorded, listOf(set))))
         }
 }
+
+/** The session with the name and format its plan kept, for one whose header never got them. */
+internal fun StoredSession.named(recorded: RecordedSession?): StoredSession =
+    if (recorded == null) this else copy(title = title ?: recorded.plan.name, format = format ?: recorded.plan.workoutFormat)
