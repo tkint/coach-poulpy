@@ -26,16 +26,27 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.datetime.TimeZone
+import kotlin.time.TimeSource
 
 /**
  * Wires the app together once at start-up. Android builds it in its Application,
  * iOS in the App struct. Guest mode: the only call a guest's phone makes is the catalog update.
+ *
+ * [sessionTime] times sessions (ADR 0035): a monotonic clock that goes on while the phone sleeps, so a set or a rest
+ * with the screen off keeps its length. Each platform gives its own; the default one stops during deep sleep.
  */
-class AppGraph(driverFactory: DriverFactory) {
+class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource = TimeSource.Monotonic) {
     val compiler = TimelineCompiler()
     val store = LocalStore(driverFactory)
     val catalogRepository = CatalogRepository(store)
     val catalog: Catalog get() = catalogRepository.current
+
+    private val sessionMigration = SessionMigration(store, compiler) { catalog }
+
+    init {
+        // Sessions recorded before ADR 0035 move onto a plan and a log before any screen reads them (#572).
+        sessionMigration.run(includeOpen = true)
+    }
 
     /** Brings the catalog up to date from the API at [baseUrl], such as https://api.coach-poulpy.com; call `start()` once at launch. */
     fun catalogUpdater(baseUrl: String) = CatalogUpdater(catalogRepository, CatalogClient(baseUrl))
@@ -52,7 +63,7 @@ class AppGraph(driverFactory: DriverFactory) {
     /** Achievements: Poulpy's tentacles and the badges. [memory] is the one the profile uses, so pain or rehab shows. */
     fun achievements(languageCode: String, memory: KeyValueStore): AchievementsModel {
         val profile = profile(memory)
-        return AchievementsModel(store, compiler, catalog, languageCode, AchievementLedger(memory), profile::painActive)
+        return AchievementsModel(store, languageCode, AchievementLedger(memory), profile::painActive)
     }
     fun library(languageCode: String) = LibraryModel(store, compiler, catalog, languageCode)
     /** [memory] is the one the profile uses, so the page can show the worked muscles that hurt. */
@@ -65,18 +76,20 @@ class AppGraph(driverFactory: DriverFactory) {
     }
     /** A workout file's text, read for the preview before it is added to the library. */
     fun importWorkout(fileText: String, languageCode: String) = WorkoutImport(fileText, store, catalog, compiler, languageCode, ::units)
-    fun history(languageCode: String) = HistoryModel(store, compiler, languageCode)
+    fun history(languageCode: String) = HistoryModel(store, languageCode)
 
     /** You's Statistics: the sessions of a period, the latest weight, Poulpy's tentacles and the blocks shown. */
     fun you(languageCode: String, memory: KeyValueStore) = YouModel(history(languageCode), store, memory)
 
     /** The picture to share for a finished session of the history, the same one as straight after the session. */
     fun sessionShareCard(sessionId: String, units: UnitSystem, languageCode: String): ShareCard? =
-        SessionShare(store, compiler, languageCode).card(sessionId, units)
+        SessionShare(store, languageCode).card(sessionId, units)
 
     /** What opening a finished session shows: its figures and the exercises it went through; null when the session is gone. */
     fun sessionRecap(sessionId: String, languageCode: String): SessionRecap? =
-        SessionRecaps(store, compiler, catalog, languageCode, ::units).recap(sessionId)
+        SessionRecaps(store, languageCode, ::units).recap(sessionId)?.let { recap ->
+            recap.copy(canCreateWorkout = store.recordedSession(sessionId)?.let { SessionWorkout.draft(it, catalog) } != null)
+        }
 
     /** The .FIT file of a finished session, to import into Garmin Connect or upload to Strava; null when it never started. */
     fun sessionFitFile(sessionId: String): SessionFitFile? =
@@ -110,7 +123,7 @@ class AppGraph(driverFactory: DriverFactory) {
     val liveIfCreated: LiveModel? get() = liveModel
 
     fun live(memory: KeyValueStore, languageCode: String): LiveModel =
-        liveModel ?: LiveModel(devices(memory), settings(memory).state, store, compiler, memory, catalog = { catalog }, languageCode = languageCode)
+        liveModel ?: LiveModel(devices(memory), settings(memory).state, store, compiler, memory, catalog = { catalog }, languageCode = languageCode, time = sessionTime)
             .also {
                 liveModel = it
                 liveCreated.value = it
@@ -158,12 +171,13 @@ class AppGraph(driverFactory: DriverFactory) {
     }
 
     /**
-     * An unsaved workout of what a free recording or a free walk or run did, opened in the builder to name and check
-     * (`Create a workout` on a session). Null when the session is gone or cannot give one: see [SessionRecap.canCreateWorkout].
+     * An unsaved workout of what a finished session actually did, opened in the builder to name and check
+     * (`Create a workout` in the session's menu). Null when the session is gone or cannot give one: see
+     * [SessionRecap.canCreateWorkout].
      */
     fun workoutFromSession(sessionId: String, languageCode: String): BuilderModel? {
-        val session = store.finishedSession(sessionId) ?: return null
-        val draft = SessionWorkout.draft(session, store.events(sessionId), catalog) ?: return null
+        val session = store.recordedSession(sessionId) ?: return null
+        val draft = SessionWorkout.draft(session, catalog) ?: return null
         return BuilderModel(draft, catalog, store, compiler, languageCode, ::units)
     }
 
@@ -182,6 +196,7 @@ class AppGraph(driverFactory: DriverFactory) {
             { LanguageChoice.entries.firstOrNull { it.name == memory.getString(SettingsModel.LANGUAGE) }?.code ?: languageCode },
             CoroutineScope(SupervisorJob() + Dispatchers.Main),
             training = training,
+            afterSync = { sessionMigration.run(includeOpen = false) },
         ).also { accountModel = it }
 
     /** The units chosen in Settings, once the app has opened them; metric until then. */
@@ -220,7 +235,7 @@ class AppGraph(driverFactory: DriverFactory) {
         store.deleteSession(sessionId)
     }
 
-    private fun closeLeftOpen(record: SessionRecord) = store.closeLeftOpen(record, store.timelineOf(record, compiler))
+    private fun closeLeftOpen(record: SessionRecord) = store.closeLeftOpen(record)
 
     private fun player(workout: Workout, sessionId: String, languageCode: String) = PlayerModel(
         workout = workout,
@@ -231,6 +246,7 @@ class AppGraph(driverFactory: DriverFactory) {
         units = ::units,
         sessionId = sessionId,
         events = store.events(sessionId),
+        time = sessionTime,
         onClose = { playersOpen.update { it - 1 } },
         // The profile exists once Home has been shown, which is before any session starts.
         painActive = { profileModel?.painActive() ?: false },

@@ -1,6 +1,5 @@
 package ch.coachpoulpy.shared
 
-import ch.coachpoulpy.core.engine.Phase
 import ch.coachpoulpy.core.engine.SessionEvent
 import ch.coachpoulpy.core.model.DeviceMetrics
 import ch.coachpoulpy.core.model.ExerciseSlug
@@ -8,12 +7,15 @@ import ch.coachpoulpy.core.model.GroupKind
 import ch.coachpoulpy.core.model.Intensity
 import ch.coachpoulpy.core.model.Load
 import ch.coachpoulpy.core.model.Part
+import ch.coachpoulpy.core.model.PlannedSetAt
 import ch.coachpoulpy.core.model.PartId
 import ch.coachpoulpy.core.model.PartKind
 import ch.coachpoulpy.core.model.Prescription
 import ch.coachpoulpy.core.model.SessionId
 import ch.coachpoulpy.core.model.SessionRecord
+import ch.coachpoulpy.core.model.SessionLogEvent
 import ch.coachpoulpy.core.model.SessionSource
+import ch.coachpoulpy.core.model.SetValues
 import ch.coachpoulpy.core.model.SetPrescription
 import ch.coachpoulpy.core.model.Step
 import ch.coachpoulpy.core.model.StepId
@@ -23,6 +25,8 @@ import ch.coachpoulpy.core.model.WorkoutFormat
 import ch.coachpoulpy.core.model.WorkoutId
 import ch.coachpoulpy.core.model.WorkoutRef
 import ch.coachpoulpy.data.local.DriverFactory
+import ch.coachpoulpy.data.local.appendLogEvent
+import ch.coachpoulpy.data.local.saveSessionPlan
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -57,16 +61,24 @@ class SessionRecapTest {
             title = workout.name,
             format = workout.format,
         )
-        graph.store.appendEvent(id, SessionEvent.Started(start))
-        phases.indices.forEach { index ->
-            // A reading goes in the log while its phase runs, so just before that phase ends.
-            extra.filterIsInstance<SessionEvent.Sample>().filter { (it.at - start).inWholeMinutes.toInt() == index }.forEach { graph.store.appendEvent(id, it) }
-            val at = start + phaseLength * (index + 1)
-            graph.store.appendEvent(id, if (index in skipped) SessionEvent.PhaseSkipped(at, index) else SessionEvent.PhaseCompleted(at, index))
+        val events = buildList {
+            add(SessionEvent.Started(start))
+            phases.indices.forEach { index ->
+                // A reading goes in the log while its phase runs, so just before that phase ends.
+                addAll(extra.filterIsInstance<SessionEvent.Sample>().filter { (it.at - start).inWholeMinutes.toInt() == index })
+                val at = start + phaseLength * (index + 1)
+                add(if (index in skipped) SessionEvent.PhaseSkipped(at, index) else SessionEvent.PhaseCompleted(at, index))
+            }
+            add(SessionEvent.Finished(start + phaseLength * phases.size))
         }
-        val end = start + phaseLength * phases.size
-        graph.store.appendEvent(id, SessionEvent.Finished(end))
-        graph.store.finishSession(id, end)
+        return finish(id, workout, events)
+    }
+
+    /** Keeps [events] as the log of session [id], which ends with its finish, and opens its recap. */
+    private fun finish(id: String, workout: Workout?, events: List<SessionEvent>, freeRun: Boolean = false): SessionRecap {
+        events.forEach { graph.store.appendEvent(id, it) }
+        graph.writeLog(id, start, events, workout, freeRun)
+        graph.store.finishSession(id, events.last().at)
         return assertNotNull(graph.sessionRecap(id, "en"))
     }
 
@@ -105,10 +117,11 @@ class SessionRecapTest {
         assertEquals("1 exercise", recap.parts[0].summary)
         // An exercise the catalog no longer names is listed by its slug.
         assertEquals("not-in-the-catalog", recap.parts[2].rows.single().name)
-        assertEquals("1 min 30", recap.parts[2].rows.single().detail)
-        // Each phase took a minute: the time is on every exercise and every part, skipped sets included.
-        assertEquals(listOf("3:00", "3:00", "2:00"), work.rows.map { it.time })
-        assertEquals(listOf("1:00", "8:00", "1:00"), recap.parts.map { it.time })
+        // The pose is 90 s, and the set ended after a minute: the recap shows the time it was held.
+        assertEquals("1 min", recap.parts[2].rows.single().detail)
+        // Each set took a minute, and a skipped set took none.
+        assertEquals(listOf("3:00", "2:00", "2:00"), work.rows.map { it.time })
+        assertEquals(listOf("1:00", "7:00", "1:00"), recap.parts.map { it.time })
         assertEquals(listOf("Duration" to "10:00", "Sets done" to "9 / 10", "Skipped" to "1"), recap.tiles.map { it.label to it.value })
     }
 
@@ -154,22 +167,20 @@ class SessionRecapTest {
     @Test
     fun stepsNeverReachedAreLeftOut() {
         val workout = sets()
-        val phases = graph.compiler.compile(workout).phases
         graph.store.startSession(SessionRecord(SessionId("early"), SessionSource.GUIDED, start, workout = WorkoutRef(workout.id, workout.version)), "Upper body", workout.format)
         // Only the warm-up and the first push-up set were done.
-        listOf(
-            SessionEvent.Started(start),
-            SessionEvent.PhaseCompleted(start + 1.minutes, 0),
-            SessionEvent.PhaseCompleted(start + 2.minutes, 1),
-            SessionEvent.Finished(start + 3.minutes),
-        ).forEach { graph.store.appendEvent("early", it) }
-        graph.store.finishSession("early", start + 3.minutes)
-
-        val recap = assertNotNull(graph.sessionRecap("early", "en"))
+        val recap = finish(
+            "early", workout,
+            listOf(
+                SessionEvent.Started(start),
+                SessionEvent.PhaseCompleted(start + 1.minutes, 0),
+                SessionEvent.PhaseCompleted(start + 2.minutes, 1),
+                SessionEvent.Finished(start + 3.minutes),
+            ),
+        )
         assertEquals(listOf("Warm-up", "Work"), recap.parts.map { it.name })
         assertEquals(listOf("push-up"), recap.parts[1].rows.map { it.slug })
         assertEquals("12 reps", recap.parts[1].rows.single().detail)
-        assertEquals(true, phases.any { it is Phase.Work })
     }
 
     @Test
@@ -241,16 +252,17 @@ class SessionRecapTest {
     @Test
     fun aFreeRunKeepsTheFiguresAlone() {
         graph.store.startSession(SessionRecord(SessionId("free"), SessionSource.DEVICE_ONLY, start))
-        listOf(
-            SessionEvent.Started(start),
-            SessionEvent.Sample(start + 1.seconds, DeviceMetrics(speedKmh = 8.0, distanceMeters = 0.0, heartRateBpm = 120)),
-            SessionEvent.Sample(start + 10.minutes, DeviceMetrics(speedKmh = 8.0, distanceMeters = 1300.0, heartRateBpm = 140)),
-            SessionEvent.PhaseCompleted(start + 10.minutes, 0),
-            SessionEvent.Finished(start + 10.minutes),
-        ).forEach { graph.store.appendEvent("free", it) }
-        graph.store.finishSession("free", start + 10.minutes)
-
-        val recap = assertNotNull(graph.sessionRecap("free", "en"))
+        val recap = finish(
+            "free", null,
+            listOf(
+                SessionEvent.Started(start),
+                SessionEvent.Sample(start + 1.seconds, DeviceMetrics(speedKmh = 8.0, distanceMeters = 0.0, heartRateBpm = 120)),
+                SessionEvent.Sample(start + 10.minutes, DeviceMetrics(speedKmh = 8.0, distanceMeters = 1300.0, heartRateBpm = 140)),
+                SessionEvent.PhaseCompleted(start + 10.minutes, 0),
+                SessionEvent.Finished(start + 10.minutes),
+            ),
+            freeRun = true,
+        )
         assertEquals("Free run", recap.title)
         assertNull(recap.formatLabel)
         assertEquals(emptyList(), recap.parts)
@@ -273,5 +285,42 @@ class SessionRecapTest {
         assertEquals("Exercices", recap.listTitle)
         assertEquals("2 × 8 · 10 kg · 1 série passée", recap.parts[1].rows[1].detail)
         assertEquals("Durée", recap.tiles.first().label)
+    }
+
+    /** A finished session of [workout] whose sets ended with [reps] done, written straight into its log. */
+    private fun recordReps(id: String, workout: Workout, reps: List<Int>): SessionRecap {
+        graph.store.startSession(SessionRecord(SessionId(id), SessionSource.GUIDED, start, workout = WorkoutRef(workout.id, workout.version)), workout.name, workout.format)
+        val plan = graph.catalog.planOf(workout)
+        graph.store.saveSessionPlan(id, plan)
+        val sets = plan.items().filterIsInstance<PlannedSetAt>()
+        graph.store.appendLogEvent(id, SessionLogEvent.Started(start, Duration.ZERO))
+        sets.zip(reps).forEachIndexed { index, (set, done) ->
+            val elapsed = 1.minutes * (index + 1)
+            graph.store.appendLogEvent(id, SessionLogEvent.SetDone(start + elapsed, elapsed, set.id, SetValues(reps = done)))
+        }
+        val end = 1.minutes * reps.size
+        graph.store.appendLogEvent(id, SessionLogEvent.Finished(start + end, end))
+        graph.store.finishSession(id, start + end)
+        return assertNotNull(graph.sessionRecap(id, "en"))
+    }
+
+    private fun pushUps(id: String, vararg sets: SetPrescription) = save(
+        Workout(WorkoutId(id), 1, "Push-ups", WorkoutFormat.SETS, listOf(Part(PartId("a"), PartKind.WORK, listOf(exercise("push", "push-up", *sets))))),
+    )
+
+    @Test
+    fun theRecapShowsTheRepsDoneNotThePlannedOnes() {
+        assertEquals("7 reps", recordReps("seven", pushUps("seven", reps(8)), listOf(7)).parts.single().rows.single().detail)
+        assertEquals("8 · 7 · 8", recordReps("mixed", pushUps("mixed", reps(8), reps(8), reps(8)), listOf(8, 7, 8)).parts.single().rows.single().detail)
+    }
+
+    @Test
+    fun deletingAWorkoutLeavesItsSessionsRecapUnchanged() {
+        val workout = sets()
+        val before = run("kept", workout, skipped = setOf(6))
+
+        graph.deleteWorkout(workout.id.value)
+
+        assertEquals(before, assertNotNull(graph.sessionRecap("kept", "en")))
     }
 }

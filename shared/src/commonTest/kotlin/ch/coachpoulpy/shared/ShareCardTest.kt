@@ -42,8 +42,8 @@ class ShareCardTest {
     fun theEighthTentacleMakesPoulpyAChampionWithHisOwnWords() {
         val now = Instant.fromEpochMilliseconds(10_000_000L)
         val eight = PoulpyCoach("en").status(List(8) { Instant.fromEpochMilliseconds(1_000L * it) }, now)
-        val champion = FinishedScreens.of("Lower body strength", null, null, emptyList(), eight, UnitSystem.METRIC, "en")
-        val ordinary = FinishedScreens.of("Lower body strength", null, null, emptyList(), status, UnitSystem.METRIC, "en")
+        val champion = FinishedScreens.of("Lower body strength", null, eight, UnitSystem.METRIC, "en")
+        val ordinary = FinishedScreens.of("Lower body strength", null, status, UnitSystem.METRIC, "en")
         assertEquals(PoulpyDrawing.CHAMPION, champion.drawing)
         assertEquals(PoulpyDrawing.EXHAUSTED, ordinary.drawing)
         assertNotEquals(ordinary.heading, champion.heading)
@@ -56,7 +56,7 @@ class ShareCardTest {
         val eight = PoulpyCoach("en").status(List(8) { Instant.fromEpochMilliseconds(1_000L * it) }, now)
         val three = PoulpyCoach("en").status(List(3) { Instant.fromEpochMilliseconds(1_000L * it) }, now)
         for (lit in listOf(three, eight)) {
-            val gentle = FinishedScreens.of("Knee rehab", null, null, emptyList(), lit, UnitSystem.METRIC, "en", gentle = true)
+            val gentle = FinishedScreens.of("Knee rehab", null, lit, UnitSystem.METRIC, "en", gentle = true)
             assertEquals(PoulpyDrawing.PATCHED_UP, gentle.drawing)
             assertEquals("Well done!", gentle.heading)
             assertEquals("\u201cListening to your body is training too.\u201d", gentle.quote)
@@ -65,6 +65,6 @@ class ShareCardTest {
             assertEquals(PoulpyStatus.Mood.RECOVERING, gentle.poulpy.mood)
             assertEquals(true, gentle.poulpy.blueSide)
         }
-        assertEquals("Tentacule 3 allum\u00e9\u00a0!", FinishedScreens.of("Rééducation", null, null, emptyList(), three, UnitSystem.METRIC, "fr", gentle = true).poulpy.title)
+        assertEquals("Tentacule 3 allum\u00e9\u00a0!", FinishedScreens.of("Rééducation", null, three, UnitSystem.METRIC, "fr", gentle = true).poulpy.title)
     }
 }

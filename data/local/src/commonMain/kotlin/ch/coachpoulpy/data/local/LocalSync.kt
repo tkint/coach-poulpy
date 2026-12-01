@@ -9,6 +9,8 @@ import ch.coachpoulpy.core.model.PlannedWorkoutDeletedChange
 import ch.coachpoulpy.core.model.SessionChange
 import ch.coachpoulpy.core.model.SessionDeletedChange
 import ch.coachpoulpy.core.model.SessionEventsChange
+import ch.coachpoulpy.core.model.SessionLogChange
+import ch.coachpoulpy.core.model.SessionReadingsChange
 import ch.coachpoulpy.core.model.SettingChange
 import ch.coachpoulpy.core.model.SyncChange
 import ch.coachpoulpy.core.model.SyncPage
@@ -71,6 +73,7 @@ fun LocalStore.clearAccountData() = db.transaction {
     db.plannedWorkoutQueries.deleteAllPlans()
     db.bodyMeasurementQueries.deleteAllMeasurements()
     db.sessionQueries.deleteAllEvents()
+    db.sessionLogQueries.deleteAllRecords()
     db.sessionQueries.deleteAllSessions()
     stopRecordingChanges()
 }
@@ -87,12 +90,16 @@ private fun LocalStore.apply(change: SyncChange, forkName: (Workout) -> String, 
             val totals = change.totals?.toString()
             db.sessionQueries.updateHeader(source, workoutId, version, startedAt, endedAt, change.title, format, totals, change.id.value)
             db.sessionQueries.insertHeader(change.id.value, source, workoutId, version, startedAt, endedAt, change.title, format, totals)
+            applyPulledPlan(change.id.value, change.plan)
         }
         is SessionEventsChange -> change.events.forEach {
             db.sessionQueries.insertEventIfMissing(change.sessionId.value, it.seq, it.at.toEpochMilliseconds(), it.payload.toString())
         }
+        is SessionLogChange -> applyPulledLog(change)
+        is SessionReadingsChange -> applyPulledReadings(change)
         is SessionDeletedChange -> {
             db.sessionQueries.deleteEvents(change.sessionId.value)
+            db.sessionLogQueries.deleteRecord(change.sessionId.value)
             db.sessionQueries.deleteSession(change.sessionId.value)
         }
         is WorkoutVersionChange -> applyVersion(change, forkName)

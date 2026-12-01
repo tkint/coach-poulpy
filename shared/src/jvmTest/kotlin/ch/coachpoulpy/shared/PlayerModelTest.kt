@@ -8,9 +8,15 @@ import ch.coachpoulpy.core.model.StepId
 import ch.coachpoulpy.core.model.Target
 import ch.coachpoulpy.core.model.WorkoutFormat
 import ch.coachpoulpy.core.model.WorkoutId
+import ch.coachpoulpy.core.engine.SessionDone
+import ch.coachpoulpy.core.engine.SetStatus
+import ch.coachpoulpy.core.model.SessionLogEvent
 import ch.coachpoulpy.data.local.DriverFactory
+import ch.coachpoulpy.data.local.logEvents
+import ch.coachpoulpy.data.local.sessionPlan
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Clock
@@ -51,7 +57,7 @@ class PlayerModelTest {
         return PlayerModel(
             workout, graph.compiler.compile(workout), graph.catalog, graph.store, "en",
             sessionId = "run-1", events = graph.store.events("run-1"),
-            clock = clock, scope = CoroutineScope(StandardTestDispatcher()), painActive = { painActive },
+            clock = clock, time = ClockTime(clock), scope = CoroutineScope(StandardTestDispatcher()), painActive = { painActive },
         )
     }
 
@@ -195,6 +201,61 @@ class PlayerModelTest {
         clock.advance(5.seconds)
         resumed.tick()
         assertEquals(40, resumed.state.value.remainingSeconds)
+    }
+
+    @Test
+    fun aKilledSessionResumesAtTheSecondItWasLastAlive() {
+        val id = workout()
+        val first = player(id)
+        first.start()
+        first.done()
+        // The ticker runs through the rest and writes the checkpoint every few seconds.
+        repeat(12) {
+            clock.advance(1.seconds)
+            first.tick()
+        }
+
+        // Killed 12 s into the rest, after a checkpoint at 10 s, and reopened an hour later.
+        clock.advance(1.hours)
+        val resumed = player(id)
+        with(resumed.state.value) {
+            assertEquals(PlayerStatus.PAUSED, status)
+            assertEquals(35, remainingSeconds)
+        }
+        val log = graph.store.logEvents("run-1")
+        val interrupted = assertIs<SessionLogEvent.Interrupted>(log.last())
+        assertEquals(10.seconds, interrupted.elapsed)
+
+        resumed.resume()
+        clock.advance(35.seconds)
+        resumed.tick()
+        assertEquals("Push-up", resumed.state.value.title)
+        val rest = SessionDone.of(graph.store.sessionPlan("run-1")!!, graph.store.logEvents("run-1")).rests.single()
+        assertEquals(45.seconds, rest.active, "the hour the app was gone is not rest")
+    }
+
+    @Test
+    fun aGuidedSessionKeepsItsPlanAndWhatWasDone() {
+        val player = player(workout())
+        player.start()
+        clock.advance(20.seconds)
+        player.done() // 10 push-ups, then the rest
+        player.skip() // the rest
+        player.skip() // the second round's push-ups
+        player.skip() // its rest
+        player.stop()
+
+        val plan = assertNotNull(graph.store.sessionPlan("run-1"))
+        assertEquals("Quick", plan.name)
+        val done = SessionDone.of(plan, graph.store.logEvents("run-1"))
+        val first = done.sets.first()
+        assertEquals(SetStatus.DONE, first.status)
+        assertEquals(10, first.done?.reps)
+        assertEquals(20.seconds, first.active)
+        assertEquals(1, first.round)
+        assertEquals(SetStatus.SKIPPED, done.sets[1].status)
+        assertEquals(2, done.sets[1].round)
+        assertIs<SessionLogEvent.Finished>(graph.store.logEvents("run-1").last())
     }
 
     @Test

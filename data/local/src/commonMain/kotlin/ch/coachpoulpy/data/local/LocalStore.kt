@@ -11,6 +11,7 @@ import ch.coachpoulpy.core.model.PlannedWorkoutDeletedChange
 import ch.coachpoulpy.core.model.SessionChange
 import ch.coachpoulpy.core.model.SessionDeletedChange
 import ch.coachpoulpy.core.model.SessionEventsChange
+import ch.coachpoulpy.core.model.SyncedPlan
 import ch.coachpoulpy.core.model.SettingChange
 import ch.coachpoulpy.core.model.SyncChange
 import ch.coachpoulpy.core.model.SyncedEvent
@@ -229,7 +230,7 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
         db.sessionQueries.finished().executeAsList().firstOrNull { it.id == sessionId }
             ?.let { storedSession(it.id, it.source, it.started_at, it.ended_at, it.workout_id, it.workout_version, it.title, it.workout_type, it.summary) }
 
-    private fun storedSession(
+    internal fun storedSession(
         id: String, source: String, startedAt: Long, endedAt: Long?, workoutId: String?, workoutVersion: Long?,
         title: String?, workoutType: String?, summary: String?,
     ) = StoredSession(
@@ -266,6 +267,7 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
     fun deleteSession(sessionId: String) = db.transaction {
         val existed = db.sessionQueries.byId(sessionId).executeAsOneOrNull() != null
         db.sessionQueries.deleteEvents(sessionId)
+        db.sessionLogQueries.deleteRecord(sessionId)
         db.sessionQueries.deleteSession(sessionId)
         if (existed) record { SessionDeletedChange(SessionId(sessionId), clock.now()) }
     }
@@ -312,6 +314,7 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
     /**
      * Starts adding each write to the outbox, which is first filled with the whole database,
      * every id kept: every workout version, plan, body measurement and session with its events,
+     * its session plan, log and readings,
      * then [settings], the profile fields, units and language that follow the account.
      */
     fun startRecordingChanges(settings: Map<String, String>) = db.transaction {
@@ -338,6 +341,7 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
                 .map { SyncedEvent(it.seq, Instant.fromEpochMilliseconds(it.at), json.parseToJsonElement(it.payload).jsonObject) }
                 .chunked(EVENTS_PER_CHANGE)
                 .forEach { add(SessionEventsChange(SessionId(session.id), it)) }
+            sessionLogChanges(session.id, EVENTS_PER_CHANGE).forEach(::add)
         }
         settings.filterKeys(SettingChange::follows).forEach { (key, value) -> add(SettingChange(key, value, now)) }
     }
@@ -363,13 +367,13 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
     /** Removes the changes pushed, up to and including [seq]. */
     fun removeFromOutbox(upToSeq: Long) = db.syncQueries.removeUpTo(upToSeq)
 
-    private fun record(change: () -> SyncChange) {
+    internal fun record(change: () -> SyncChange) {
         if (recordingChanges()) add(change())
     }
 
     internal fun add(change: SyncChange) = db.syncQueries.addChange(json.encodeToString(SyncChange.serializer(), change))
 
-    private fun recordHeader(sessionId: String) {
+    internal fun recordHeader(sessionId: String) {
         if (!recordingChanges()) return
         db.sessionQueries.byId(sessionId).executeAsOneOrNull()?.let { add(headerChange(it)) }
     }
@@ -383,6 +387,7 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
         title = row.title,
         format = row.workout_type?.let { name -> WorkoutFormat.entries.firstOrNull { it.name == name } },
         totals = row.summary?.let { runCatching { json.parseToJsonElement(it).jsonObject }.getOrNull() },
+        plan = db.sessionLogQueries.plan(row.id).executeAsOneOrNull()?.let { SyncedPlan(it.format_version.toInt(), json.parseToJsonElement(it.content).jsonObject) },
     )
 
     private companion object {

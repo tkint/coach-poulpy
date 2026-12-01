@@ -12,6 +12,8 @@ import ch.coachpoulpy.core.model.Equipment
 import ch.coachpoulpy.core.model.SessionRecord
 import ch.coachpoulpy.core.model.SessionId
 import ch.coachpoulpy.core.model.SessionSource
+import ch.coachpoulpy.core.model.SessionPlan
+import ch.coachpoulpy.core.model.SetValues
 import ch.coachpoulpy.core.model.Exercise
 import ch.coachpoulpy.core.model.ExerciseSlug
 import ch.coachpoulpy.core.model.GroupKind
@@ -40,6 +42,7 @@ import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
+import kotlin.time.TimeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -246,6 +249,8 @@ class LiveModel(
     private val clock: Clock = Clock.System,
     private val catalog: () -> Catalog = { Catalog(emptyList()) },
     languageCode: String = "en",
+    /** Times the session's log (ADR 0035): the phone's monotonic clock, see [AppGraph]. */
+    private val time: TimeSource = TimeSource.Monotonic,
 ) {
     private val labels = Labels(languageCode)
     private val language = languageCode
@@ -265,7 +270,7 @@ class LiveModel(
     private var savedWorkouts = emptyList<Workout>()
     private var latest: MergedReading? = null
 
-    /** What the devices being connected usually measure, for placeholder tiles before any is connected. */
+    /** What the devices last being connected usually measure, for placeholder tiles before any is connected, and when none was found. */
     private var expected = emptySet<Quantity>()
 
     /** Steps since the recording started, or since connecting when not recording. */
@@ -284,6 +289,8 @@ class LiveModel(
         val timeline: Timeline,
         val session: Session,
         val freeRun: Boolean,
+        /** Writes the session's plan and log; null for a recording from before ADR 0035 (#572 migrates it). */
+        val log: SessionLogRecorder?,
         /** How the workout player draws a step, for a workout that mixes walks and runs with other exercises; null otherwise. */
         val face: PlayerFace? = null,
         /** Whether the phase at an index follows the belt: a walk or a run, or a rest between them. */
@@ -371,15 +378,15 @@ class LiveModel(
         }
         val last = events.lastOrNull()
         if (timeline == null || last == null || Session(timeline, events).state(last.at).status == SessionState.Status.FINISHED) {
-            store.closeLeftOpen(record, timeline ?: store.timelineOf(record, compiler))
+            store.closeLeftOpen(record)
             return
         }
-        val recovered = newRecording(id, open.title ?: workout?.name.orEmpty(), timeline, Session(timeline, events), freeRun, workout)
+        val log = SessionLogRecorder.reopen(store, id, timeline, events, catalog(), clock, time)
+        val recovered = newRecording(id, open.title ?: workout?.name.orEmpty(), timeline, Session(timeline, events), freeRun, workout, log)
         recording = recovered
-        if (recovered.session.state(last.at).status == SessionState.Status.RUNNING) {
-            persist(recovered, recovered.session.pause(last.at))
-        }
-        recovered.prompt = Prompt(FinishReason.APP_CLOSED, since = last.at, at = clock.now())
+        // Paused at the last second it was known to be alive, which the finish question ends it at.
+        val stoppedAt = store.pauseReopened(id, recovered.session, log) ?: last.at
+        recovered.prompt = Prompt(FinishReason.APP_CLOSED, since = stoppedAt, at = clock.now())
         startTicker(recovered)
         refreshRecording(recovered)
     }
@@ -399,7 +406,8 @@ class LiveModel(
             connecting.isNotEmpty() -> LiveConnection.CONNECTING
             else -> LiveConnection.EMPTY
         }
-        expected = if (connection == LiveConnection.CONNECTING) connecting.flatMap { it.provides }.toSet() else emptySet()
+        // Kept once the search ends empty-handed, so the numbers card stays where it was.
+        if (connecting.isNotEmpty()) expected = connecting.flatMap { it.provides }.toSet()
         _state.update {
             it.copy(
                 connectedCount = d.connectedCount,
@@ -489,10 +497,10 @@ class LiveModel(
     }
 
     /** The recording of [workout], drawn with the workout player when it mixes walks and runs with other exercises. */
-    private fun newRecording(sessionId: String, title: String, timeline: Timeline, session: Session, freeRun: Boolean, workout: Workout?): Recording {
-        if (workout == null || freeRun || workout.isWalksAndRuns(catalog())) return Recording(sessionId, title, timeline, session, freeRun)
+    private fun newRecording(sessionId: String, title: String, timeline: Timeline, session: Session, freeRun: Boolean, workout: Workout?, log: SessionLogRecorder?): Recording {
+        if (workout == null || freeRun || workout.isWalksAndRuns(catalog())) return Recording(sessionId, title, timeline, session, freeRun, log)
         return Recording(
-            sessionId, title, timeline, session, freeRun,
+            sessionId, title, timeline, session, freeRun, log,
             face = PlayerFace(workout, catalog(), language) { settings.value.units },
             follows = { index -> followsTreadmill(timeline, index) },
         )
@@ -612,7 +620,10 @@ class LiveModel(
         recents = (listOf(key) + (recents - key)).take(RECENT_KEPT)
         memory.putString(RECENT, recents.joinToString(","))
         publishChoices()
-        val started = newRecording(sessionId, title, timeline, Session(timeline), freeRun, workout)
+        // A free recording starts with an empty plan; each step it reaches is added with its exercise.
+        val plan = if (workout != null) catalog().planOf(workout) else SessionPlan()
+        val log = SessionLogRecorder.start(store, sessionId, plan, timeline, catalog(), clock, time)
+        val started = newRecording(sessionId, title, timeline, Session(timeline), freeRun, workout, log)
         started.hadTreadmill = devices.hasTreadmill
         if (started.hadTreadmill && _state.value.belt != BeltStatus.MOVING && started.follows(0)) started.stillSince = now
         recording = started
@@ -629,6 +640,7 @@ class LiveModel(
             while (isActive) {
                 delay(500.milliseconds)
                 persist(current, current.session.tick(clock.now()))
+                current.log?.keepAlive()
                 checkInactivity(current)
                 refreshRecording(current)
             }
@@ -819,6 +831,11 @@ class LiveModel(
 
     private fun persist(recording: Recording, events: List<SessionEvent>) {
         events.forEach { store.appendEvent(recording.sessionId, it) }
+        // The distance the treadmill counted in a walk or run that ends is what was done.
+        recording.log?.write(events) { event ->
+            val index = (event as? SessionEvent.PhaseCompleted)?.phaseIndex
+            index?.let(recording.recorder::distanceIn)?.let { SetValues(distanceMeters = it) }
+        }
         events.lastOrNull { it is SessionEvent.Finished }?.let { finish(recording, it.at) }
         if (this.recording === recording && events.any { it is SessionEvent.PhaseCompleted || it is SessionEvent.PhaseSkipped }) enteredPhase(recording)
     }
@@ -871,7 +888,7 @@ class LiveModel(
         recording = null
         finished.ticker?.cancel()
         store.finishSession(finished.sessionId, at)
-        store.saveTotals(finished.sessionId, sessionTotals(finished.session.events, finished.timeline))
+        store.saveSessionTotals(finished.sessionId)
         val summary = TreadmillSummary.of(finished.timeline, finished.session.events)
         _state.update { it.copy(recording = null, finishPrompt = null, summary = summary.toUi(finished.session.events)) }
     }
@@ -991,7 +1008,8 @@ class LiveModel(
         /** The key prefix of a walk or a run from the catalog. */
         const val EXERCISE = "exercise:"
 
-        private val WALK = ExerciseSlug("walk")
+        /** The exercise a free recording had when nothing else is known of it. */
+        internal val WALK = ExerciseSlug("walk")
         private val RUN = ExerciseSlug("run")
         /** What Start records before anything was ever started. */
         private const val DEFAULT_CHOICE = "${EXERCISE}walk"

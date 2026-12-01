@@ -1,0 +1,202 @@
+-- ADR 0035: a session keeps its plan and what was done. The session row stays the header.
+
+-- The session plan, in its own versioned format (SessionPlanFormat).
+CREATE TABLE session_plan (
+    session_id TEXT NOT NULL PRIMARY KEY REFERENCES session(id) ON DELETE CASCADE,
+    format_version INTEGER NOT NULL,
+    content TEXT NOT NULL
+);
+
+-- The log: session events about the plan's occurrences, each kind with its own version (SessionLogFormat).
+-- at is the wall clock and elapsed_ms the session's monotonic time, both in milliseconds.
+CREATE TABLE session_log (
+    session_id TEXT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    elapsed_ms INTEGER NOT NULL,
+    payload TEXT NOT NULL,
+    PRIMARY KEY (session_id, seq)
+);
+
+-- The last moment a running session was known to be alive, written over as it goes.
+CREATE TABLE session_checkpoint (
+    session_id TEXT NOT NULL PRIMARY KEY REFERENCES session(id) ON DELETE CASCADE,
+    at INTEGER NOT NULL,
+    elapsed_ms INTEGER NOT NULL
+);
+
+-- Machine readings, one row each with all its values; occurrence_id when the step they were taken in is known.
+CREATE TABLE session_reading (
+    session_id TEXT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+    seq INTEGER NOT NULL,
+    at INTEGER NOT NULL,
+    elapsed_ms INTEGER NOT NULL,
+    occurrence_id TEXT,
+    speed_kmh REAL,
+    incline_percent REAL,
+    distance_m REAL,
+    heart_rate_bpm INTEGER,
+    energy_kcal INTEGER,
+    power_watts INTEGER,
+    elevation_gain_m REAL,
+    machine_elapsed_ms INTEGER,
+    cadence_spm INTEGER,
+    PRIMARY KEY (session_id, seq)
+);
+
+-- Derived from the log (SessionDone), written in the same transaction as each event and rebuilt from it at any
+-- time. The plan's target and what was done are columns for queries, and JSON for everything else.
+CREATE TABLE session_set_done (
+    session_id TEXT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+    occurrence_id TEXT NOT NULL,
+    step_occurrence_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    part TEXT NOT NULL,
+    round INTEGER,
+    set_index INTEGER NOT NULL,
+    exercise_slug TEXT NOT NULL,
+    status TEXT NOT NULL,
+    target_kind TEXT NOT NULL,
+    target_reps INTEGER,
+    target_ms INTEGER,
+    target_distance_m REAL,
+    target_load_kg REAL,
+    planned TEXT NOT NULL,
+    done_reps INTEGER,
+    done_ms INTEGER,
+    done_distance_m REAL,
+    done_load_kg REAL,
+    done_side TEXT,
+    done TEXT,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NOT NULL,
+    active_ms INTEGER NOT NULL,
+    PRIMARY KEY (session_id, occurrence_id)
+);
+
+CREATE INDEX session_set_done_exercise ON session_set_done(exercise_slug);
+
+CREATE TABLE session_step_done (
+    session_id TEXT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+    occurrence_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    part TEXT NOT NULL,
+    round INTEGER,
+    exercise_slug TEXT NOT NULL,
+    added INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    sets_planned INTEGER NOT NULL,
+    sets_done INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NOT NULL,
+    active_ms INTEGER NOT NULL,
+    PRIMARY KEY (session_id, occurrence_id)
+);
+
+CREATE INDEX session_step_done_exercise ON session_step_done(exercise_slug);
+
+CREATE TABLE session_rest_done (
+    session_id TEXT NOT NULL REFERENCES session(id) ON DELETE CASCADE,
+    occurrence_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    part TEXT,
+    follows_occurrence_id TEXT,
+    planned_ms INTEGER,
+    adjusted_by_ms INTEGER NOT NULL,
+    started_at INTEGER NOT NULL,
+    ended_at INTEGER NOT NULL,
+    active_ms INTEGER NOT NULL,
+    PRIMARY KEY (session_id, occurrence_id)
+);
+
+insertPlan:
+INSERT OR REPLACE INTO session_plan(session_id, format_version, content) VALUES (?, ?, ?);
+
+plan:
+SELECT format_version, content FROM session_plan WHERE session_id = ?;
+
+appendLog:
+INSERT INTO session_log(session_id, seq, kind, version, at, elapsed_ms, payload)
+VALUES (:sessionId, (SELECT COALESCE(MAX(seq), -1) + 1 FROM session_log WHERE session_id = :sessionId), :kind, :version, :at, :elapsedMs, :payload);
+
+log:
+SELECT kind, version, payload FROM session_log WHERE session_id = ? ORDER BY seq;
+
+-- Sync (docs/accounts.md): the log as it is sent, the last entry written here, and entries pulled from the account.
+storedLog:
+SELECT * FROM session_log WHERE session_id = ? ORDER BY seq;
+
+lastLogSeq:
+SELECT COALESCE(MAX(seq), -1) FROM session_log WHERE session_id = ?;
+
+insertLogIfMissing:
+INSERT OR IGNORE INTO session_log(session_id, seq, kind, version, at, elapsed_ms, payload) VALUES ?;
+
+-- Written over, never moved back: an event or a checkpoint written late keeps the latest moment.
+saveCheckpoint {
+    INSERT OR IGNORE INTO session_checkpoint(session_id, at, elapsed_ms) VALUES (:sessionId, :at, :elapsedMs);
+    UPDATE session_checkpoint SET at = MAX(at, :at), elapsed_ms = MAX(elapsed_ms, :elapsedMs) WHERE session_id = :sessionId;
+}
+
+checkpoint:
+SELECT at, elapsed_ms FROM session_checkpoint WHERE session_id = ?;
+
+appendReading:
+INSERT INTO session_reading(session_id, seq, at, elapsed_ms, occurrence_id, speed_kmh, incline_percent, distance_m, heart_rate_bpm, energy_kcal, power_watts, elevation_gain_m, machine_elapsed_ms, cadence_spm)
+VALUES (:sessionId, (SELECT COALESCE(MAX(seq), -1) + 1 FROM session_reading WHERE session_id = :sessionId), :at, :elapsedMs, :occurrenceId, :speedKmh, :inclinePercent, :distanceM, :heartRateBpm, :energyKcal, :powerWatts, :elevationGainM, :machineElapsedMs, :cadenceSpm);
+
+readings:
+SELECT * FROM session_reading WHERE session_id = ? ORDER BY seq;
+
+lastReadingSeq:
+SELECT COALESCE(MAX(seq), -1) FROM session_reading WHERE session_id = ?;
+
+insertReadingIfMissing:
+INSERT OR IGNORE INTO session_reading VALUES ?;
+
+insertSetDone:
+INSERT INTO session_set_done VALUES ?;
+
+insertStepDone:
+INSERT INTO session_step_done VALUES ?;
+
+insertRestDone:
+INSERT INTO session_rest_done VALUES ?;
+
+setsDone:
+SELECT * FROM session_set_done WHERE session_id = ? ORDER BY position;
+
+stepsDone:
+SELECT * FROM session_step_done WHERE session_id = ? ORDER BY position;
+
+restsDone:
+SELECT * FROM session_rest_done WHERE session_id = ? ORDER BY ended_at, position;
+
+deleteDone {
+    DELETE FROM session_set_done WHERE session_id = :sessionId;
+    DELETE FROM session_step_done WHERE session_id = :sessionId;
+    DELETE FROM session_rest_done WHERE session_id = :sessionId;
+}
+
+-- Deleted explicitly with the session: SQLite leaves foreign keys off unless asked.
+deleteRecord {
+    DELETE FROM session_set_done WHERE session_id = :sessionId;
+    DELETE FROM session_step_done WHERE session_id = :sessionId;
+    DELETE FROM session_rest_done WHERE session_id = :sessionId;
+    DELETE FROM session_reading WHERE session_id = :sessionId;
+    DELETE FROM session_checkpoint WHERE session_id = :sessionId;
+    DELETE FROM session_log WHERE session_id = :sessionId;
+    DELETE FROM session_plan WHERE session_id = :sessionId;
+}
+
+deleteAllRecords {
+    DELETE FROM session_set_done;
+    DELETE FROM session_step_done;
+    DELETE FROM session_rest_done;
+    DELETE FROM session_reading;
+    DELETE FROM session_checkpoint;
+    DELETE FROM session_log;
+    DELETE FROM session_plan;
+}

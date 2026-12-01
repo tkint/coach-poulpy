@@ -35,7 +35,7 @@ class HistoryModelTest {
     }
 
     private fun history() = HistoryModel(
-        graph.store, graph.compiler, "en", clock, TimeZone.UTC,
+        graph.store, "en", clock, TimeZone.UTC,
         scope = CoroutineScope(kotlinx.coroutines.Dispatchers.Default),
     )
 
@@ -87,13 +87,15 @@ class HistoryModelTest {
     fun sessionsFromBeforeTheHistoryAreSummedUpOnce() {
         val start = now - 2.days
         graph.store.startSession(SessionRecord(SessionId("old-run"), SessionSource.DEVICE_ONLY, startedAt = start))
-        listOf(
+        val events = listOf(
             SessionEvent.Started(start),
             SessionEvent.Sample(start + 1.seconds, DeviceMetrics(speedKmh = 6.0, distanceMeters = 100.0, heartRateBpm = 110)),
             SessionEvent.Sample(start + 10.minutes, DeviceMetrics(speedKmh = 6.0, distanceMeters = 1100.0, heartRateBpm = 130)),
             SessionEvent.PhaseCompleted(start + 10.minutes, 0),
             SessionEvent.Finished(start + 10.minutes),
-        ).forEach { graph.store.appendEvent("old-run", it) }
+        )
+        events.forEach { graph.store.appendEvent("old-run", it) }
+        graph.writeLog("old-run", start, events, freeRun = true)
         graph.store.finishSession("old-run", start + 10.minutes)
 
         val row = history().awaitSessions(1).sessions.single()
@@ -116,6 +118,7 @@ class HistoryModelTest {
         graph.store.startSession(SessionRecord(SessionId("e1"), SessionSource.GUIDED, startedAt = start, workout = WorkoutRef(id, 1)), "Quick", WorkoutFormat.SETS)
         graph.store.appendEvent("e1", SessionEvent.Started(start))
         graph.store.appendEvent("e1", SessionEvent.Finished(start + 5.minutes))
+        graph.writeLog("e1", start, listOf(SessionEvent.Started(start), SessionEvent.Finished(start + 5.minutes)), graph.store.latestWorkout(id))
         graph.store.finishSession("e1", start + 5.minutes)
         graph.deleteWorkout(id.value)
 
@@ -128,6 +131,7 @@ class HistoryModelTest {
         graph.store.startSession(SessionRecord(SessionId(id), source, startedAt = start, workout = workout), title, format)
         graph.store.appendEvent(id, SessionEvent.Started(start))
         graph.store.appendEvent(id, SessionEvent.Finished(start + 5.minutes))
+        graph.writeLog(id, start, listOf(SessionEvent.Started(start), SessionEvent.Finished(start + 5.minutes)))
         graph.store.finishSession(id, start + 5.minutes)
     }
 
@@ -157,6 +161,7 @@ class HistoryModelTest {
         graph.store.startSession(SessionRecord(SessionId("walk"), SessionSource.DEVICE_ONLY, startedAt = start))
         graph.store.appendEvent("walk", SessionEvent.Started(start))
         graph.store.appendEvent("walk", SessionEvent.Finished(start + 20.minutes))
+        graph.writeLog("walk", start, listOf(SessionEvent.Started(start), SessionEvent.Finished(start + 20.minutes)), freeRun = true)
         graph.store.finishSession("walk", start + 20.minutes)
 
         val model = history()
@@ -169,12 +174,16 @@ class HistoryModelTest {
 
     private fun walk(id: String, start: Instant, minutes: Int = 20, meters: Double? = null) {
         graph.store.startSession(SessionRecord(SessionId(id), SessionSource.DEVICE_ONLY, startedAt = start))
-        graph.store.appendEvent(id, SessionEvent.Started(start))
-        if (meters != null) {
-            graph.store.appendEvent(id, SessionEvent.Sample(start + 1.seconds, DeviceMetrics(speedKmh = 5.0, distanceMeters = 0.0)))
-            graph.store.appendEvent(id, SessionEvent.Sample(start + minutes.minutes, DeviceMetrics(speedKmh = 5.0, distanceMeters = meters)))
+        val events = buildList {
+            add(SessionEvent.Started(start))
+            if (meters != null) {
+                add(SessionEvent.Sample(start + 1.seconds, DeviceMetrics(speedKmh = 5.0, distanceMeters = 0.0)))
+                add(SessionEvent.Sample(start + minutes.minutes, DeviceMetrics(speedKmh = 5.0, distanceMeters = meters)))
+            }
+            add(SessionEvent.Finished(start + minutes.minutes))
         }
-        graph.store.appendEvent(id, SessionEvent.Finished(start + minutes.minutes))
+        events.forEach { graph.store.appendEvent(id, it) }
+        graph.writeLog(id, start, events, freeRun = true)
         graph.store.finishSession(id, start + minutes.minutes)
     }
 

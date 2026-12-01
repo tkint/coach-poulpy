@@ -38,16 +38,19 @@ class SessionFitExportTest {
     private fun session(id: String, workout: Workout?, source: SessionSource = SessionSource.GUIDED, vararg samples: DeviceMetrics) {
         workout?.takeIf { graph.store.workout(it.id, it.version) == null }?.let(graph.store::saveWorkout)
         graph.store.startSession(SessionRecord(SessionId(id), source, startedAt = start, workout = workout?.let { WorkoutRef(it.id, it.version) }), workout?.name, workout?.format)
-        graph.store.appendEvent(id, SessionEvent.Started(start))
-        samples.forEachIndexed { i, metrics -> graph.store.appendEvent(id, SessionEvent.Sample(start + (i * 10).seconds, metrics)) }
-        graph.store.appendEvent(id, SessionEvent.Finished(start + 5.minutes))
+        val events = buildList {
+            add(SessionEvent.Started(start))
+            samples.forEachIndexed { i, metrics -> add(SessionEvent.Sample(start + (i * 10).seconds, metrics)) }
+            add(SessionEvent.Finished(start + 5.minutes))
+        }
+        events.forEach { graph.store.appendEvent(id, it) }
+        graph.writeLog(id, start, events, workout, freeRun = source == SessionSource.DEVICE_ONLY)
         graph.store.finishSession(id, start + 5.minutes)
     }
 
     private fun sportOf(id: String): FitSport {
         val stored = assertNotNull(graph.store.finishedSession(id))
-        val workout = stored.record.workout?.let { graph.store.workout(it.workoutId, it.version) }
-        return export.sport(stored, graph.store.events(id), sessionTimeline(stored, workout, graph.compiler), workout)
+        return export.sport(stored, assertNotNull(graph.store.recordedSession(id)))
     }
 
     @Test

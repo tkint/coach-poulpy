@@ -53,6 +53,8 @@ fun CoachPoulpyRoot(
     var libraryView by rememberSaveable { mutableStateOf(LibraryView.WORKOUTS) }
     var route by rememberSaveable { mutableStateOf<Route?>(null) }
     var settingsPage by rememberSaveable { mutableStateOf(SettingsPage.HUB) }
+    // Devices opened from Live: leaving that page goes back to Live, not up to Settings.
+    var devicesFromLive by rememberSaveable { mutableStateOf(false) }
     // A mixed workout played from Live (#82) takes the whole display, back button included.
     var liveFullScreen by remember { mutableStateOf(false) }
     val language = LocalConfiguration.current.locales[0].language
@@ -176,7 +178,17 @@ fun CoachPoulpyRoot(
                     graph,
                     language = language,
                     page = settingsPage,
-                    onPage = { settingsPage = it },
+                    onPage = {
+                        if (devicesFromLive && it != SettingsPage.DEVICES) {
+                            devicesFromLive = false
+                            settingsPage = SettingsPage.HUB
+                            tab = Tab.HOME
+                            back = null
+                            route = "live"
+                        } else {
+                            settingsPage = it
+                        }
+                    },
                     onOpen = { device ->
                         route = when (device) {
                             DeviceRoute.Add -> "device-add"
@@ -215,6 +227,7 @@ fun CoachPoulpyRoot(
                 graph,
                 language,
                 onManageDevices = {
+                    devicesFromLive = true
                     settingsPage = SettingsPage.DEVICES
                     tab = Tab.YOU
                     back = null

@@ -16,6 +16,7 @@ import ch.coachpoulpy.core.model.WorkoutRef
 import ch.coachpoulpy.data.local.LocalStore
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -87,7 +88,8 @@ data class PlayerState(
 /**
  * The guided session. Every action is written to the phone's database the moment it
  * happens, so a session interrupted by a call or by the system killing the app picks
- * up where it was (see [AppGraph.resumeSession]).
+ * up where it was (see [AppGraph.resumeSession]). The session keeps its plan and a log
+ * of what was done (ADR 0035), timed on [time], the phone's monotonic clock.
  */
 class PlayerModel internal constructor(
     private val workout: Workout,
@@ -99,6 +101,7 @@ class PlayerModel internal constructor(
     private val sessionId: String,
     events: List<SessionEvent>,
     private val clock: Clock = Clock.System,
+    private val time: TimeSource = TimeSource.Monotonic,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
     /** Called once by [close]: the app knows the session is off screen. */
     private val onClose: () -> Unit = {},
@@ -108,6 +111,10 @@ class PlayerModel internal constructor(
     private var closed = false
     private val face = PlayerFace(workout, catalog, languageCode, units)
     private val session = Session(timeline, events)
+
+    /** Null until the session starts, and for a session recorded before ADR 0035 (#572 migrates it). */
+    private var log: SessionLogRecorder? =
+        if (events.isEmpty()) null else SessionLogRecorder.reopen(store, sessionId, timeline, events, catalog, clock, time)
     private val mutableState = MutableStateFlow(render())
     private var ticker: Job? = null
 
@@ -117,10 +124,9 @@ class PlayerModel internal constructor(
     val state: StateFlow<PlayerState> = mutableState.asStateFlow()
 
     init {
-        // A session reopened after the app was closed comes back paused at its last event: the time the app was
-        // gone does not count, and Resume carries on whenever the user is ready.
-        val last = session.events.lastOrNull()
-        if (last != null && session.state(last.at).status == SessionState.Status.RUNNING) act { session.pause(last.at) }
+        // A session reopened after the app was closed comes back paused at the last second it was known to be
+        // alive: the time the app was gone does not count, and Resume carries on whenever the user is ready.
+        if (store.pauseReopened(sessionId, session, log) != null) mutableState.value = render()
     }
 
     /** The latest state, for Swift, which cannot read a StateFlow's typed value. */
@@ -141,6 +147,7 @@ class PlayerModel internal constructor(
             title = workout.name,
             format = workout.format,
         )
+        log = SessionLogRecorder.start(store, sessionId, catalog.planOf(workout), session.timeline, catalog, clock, time)
         act { session.start(now) }
         startTicker()
     }
@@ -191,11 +198,14 @@ class PlayerModel internal constructor(
     fun finished(units: UnitSystem): FinishedScreen? {
         if (current().status != SessionState.Status.FINISHED) return null
         val poulpy = PoulpyCoach(languageCode).status(store.finishedSessionEndsNow(), clock.now())
-        return FinishedScreens.of(workout.name, workout, session.timeline, session.events, poulpy, units, languageCode, gentle = painActive())
+        return FinishedScreens.of(workout.name, store.recordedSession(sessionId), poulpy, units, languageCode, gentle = painActive())
     }
 
     /** Moves timed phases on. The ticker calls it; tests call it with a fake clock. */
-    fun tick() = act { session.tick(clock.now()) }
+    fun tick() {
+        act { session.tick(clock.now()) }
+        log?.keepAlive()
+    }
 
     fun close() {
         scope.cancel()
@@ -221,9 +231,10 @@ class PlayerModel internal constructor(
         val events = action()
         events.forEach { event ->
             store.appendEvent(sessionId, event)
+            log?.write(listOf(event))
             if (event is SessionEvent.Finished) {
                 store.finishSession(sessionId, event.at)
-                store.saveTotals(sessionId, sessionTotals(session.events, session.timeline))
+                store.saveSessionTotals(sessionId)
                 ticker?.cancel()
             }
         }
@@ -244,7 +255,9 @@ class PlayerModel internal constructor(
         val before = phases.take(state.phaseIndex).lastOrNull { it is Phase.Work } as? Phase.Work
         if (before == null || before.exercise.isWalkOrRun(catalog)) return
         waiting = true
-        store.appendEvent(sessionId, session.pause(now).single())
+        val paused = session.pause(now).single()
+        store.appendEvent(sessionId, paused)
+        log?.write(listOf(paused))
     }
 
     private fun startTicker() {

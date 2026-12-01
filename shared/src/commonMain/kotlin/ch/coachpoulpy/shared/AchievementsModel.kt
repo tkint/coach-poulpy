@@ -1,8 +1,9 @@
 package ch.coachpoulpy.shared
 
-import ch.coachpoulpy.catalog.Catalog
 import ch.coachpoulpy.data.local.LocalStore
 import ch.coachpoulpy.data.local.StoredSession
+import ch.coachpoulpy.data.local.logEvents
+import ch.coachpoulpy.data.local.sessionPlan
 import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -12,7 +13,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import ch.coachpoulpy.core.engine.TimelineCompiler
 import kotlinx.datetime.TimeZone
 
 /** The badges Achievements can hold. More come later; the first three are the ones confirmed on #519. */
@@ -94,8 +94,6 @@ data class AchievementsState(
 
 class AchievementsModel internal constructor(
     private val store: LocalStore,
-    compiler: TimelineCompiler,
-    private val catalog: Catalog,
     languageCode: String,
     private val ledger: AchievementLedger,
     private val painActive: () -> Boolean,
@@ -113,7 +111,7 @@ class AchievementsModel internal constructor(
         AchievementsState(
             loaded = true,
             poulpy = poulpy,
-            achievements = AchievementsUi(ledger.earned(Badges.earnedFrom(rows, walkPlansOf(sessions, store, catalog)))),
+            achievements = AchievementsUi(ledger.earned(Badges.earnedFrom(rows, walkPlansOf(sessions, store)))),
             sessionsToFull = (PoulpyStatus.TENTACLES - poulpy.tentaclesLit).coerceAtLeast(0),
         )
     }.stateIn(scope, SharingStarted.Eagerly, AchievementsState())
@@ -126,9 +124,9 @@ class AchievementsModel internal constructor(
     fun close() = scope.cancel()
 }
 
-/** The ids of the finished [sessions] that followed a workout of only walks and runs, as far as the workout is still on the phone. */
-internal fun walkPlansOf(sessions: List<StoredSession>, store: LocalStore, catalog: Catalog): Set<String> =
+/** The ids of the finished [sessions] whose plan, as it was run, held only walks and runs. */
+internal fun walkPlansOf(sessions: List<StoredSession>, store: LocalStore): Set<String> =
     sessions.filter { session ->
-        val ref = session.record.workout ?: return@filter false
-        store.workout(ref.workoutId, ref.version)?.isWalksAndRuns(catalog) == true
+        val id = session.record.id.value
+        store.sessionPlan(id)?.run(store.logEvents(id))?.walksAndRunsOnly() == true
     }.map { it.record.id.value }.toSet()
