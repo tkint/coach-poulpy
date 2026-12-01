@@ -1007,7 +1007,8 @@ class LiveModel(
         /** The key prefix of a walk or a run from the catalog. */
         const val EXERCISE = "exercise:"
 
-        private val WALK = ExerciseSlug("walk")
+        /** The exercise a free recording had when nothing else is known of it. */
+        internal val WALK = ExerciseSlug("walk")
         private val RUN = ExerciseSlug("run")
         /** What Start records before anything was ever started. */
         private const val DEFAULT_CHOICE = "${EXERCISE}walk"

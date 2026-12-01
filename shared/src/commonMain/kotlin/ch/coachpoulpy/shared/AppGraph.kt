@@ -41,6 +41,13 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
     val catalogRepository = CatalogRepository(store)
     val catalog: Catalog get() = catalogRepository.current
 
+    private val sessionMigration = SessionMigration(store, compiler) { catalog }
+
+    init {
+        // Sessions recorded before ADR 0035 move onto a plan and a log before any screen reads them (#572).
+        sessionMigration.run(includeOpen = true)
+    }
+
     /** Brings the catalog up to date from the API at [baseUrl], such as https://api.coach-poulpy.com; call `start()` once at launch. */
     fun catalogUpdater(baseUrl: String) = CatalogUpdater(catalogRepository, CatalogClient(baseUrl))
 
@@ -176,6 +183,7 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
             { LanguageChoice.entries.firstOrNull { it.name == memory.getString(SettingsModel.LANGUAGE) }?.code ?: languageCode },
             CoroutineScope(SupervisorJob() + Dispatchers.Main),
             training = training,
+            afterSync = { sessionMigration.run(includeOpen = false) },
         ).also { accountModel = it }
 
     /** The units chosen in Settings, once the app has opened them; metric until then. */

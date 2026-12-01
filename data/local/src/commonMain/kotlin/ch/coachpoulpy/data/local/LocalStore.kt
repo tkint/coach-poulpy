@@ -229,7 +229,7 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
         db.sessionQueries.finished().executeAsList().firstOrNull { it.id == sessionId }
             ?.let { storedSession(it.id, it.source, it.started_at, it.ended_at, it.workout_id, it.workout_version, it.title, it.workout_type, it.summary) }
 
-    private fun storedSession(
+    internal fun storedSession(
         id: String, source: String, startedAt: Long, endedAt: Long?, workoutId: String?, workoutVersion: Long?,
         title: String?, workoutType: String?, summary: String?,
     ) = StoredSession(
