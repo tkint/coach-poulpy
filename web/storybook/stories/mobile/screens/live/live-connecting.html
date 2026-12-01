@@ -1,0 +1,20 @@
+<main class="phone">
+  <MobileTopBar title="Live"><button type="button" class="device-pill" id="devices-pill"><span class="dot" aria-hidden="true"></span>0 connected</button></MobileTopBar>
+  <div class="live-body">
+      <section class="live-numbers" id="live-numbers" aria-label="Live numbers" data-component="live-numbers">
+        <div class="grid">
+        <div class="live-tile"><span class="label">Speed</span><span class="big">–</span><span class="unit">km/h</span></div>
+        <div class="live-tile"><span class="label">Pace</span><span class="big">–:––</span><span class="unit">/km</span></div>
+        </div>
+        <div class="grid">
+          <div class="live-tile live-tile--small"><span class="label">Distance</span><span class="value">– <small>km</small></span></div>
+          <div class="live-tile live-tile--small"><span class="label">Steps</span><span class="value">–</span></div>
+        </div>
+      </section>
+      <section class="recorder recorder--notice" id="connecting" aria-label="Connecting" data-component="recorder">
+        <MobilePoulpyLoader :size="48" label="Connecting to Test treadmill" />
+        <strong>Connecting to Test treadmill…</strong>
+      </section>
+  </div>
+  <MobileNavBar active="home" />
+</main>

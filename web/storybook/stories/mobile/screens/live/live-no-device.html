@@ -1,0 +1,22 @@
+<main class="phone">
+  <MobileTopBar title="Live"><button type="button" class="device-pill" id="devices-pill"><span class="dot" aria-hidden="true"></span>0 connected</button></MobileTopBar>
+  <div class="live-body">
+      <section class="live-numbers" id="live-numbers" aria-label="Live numbers" data-component="live-numbers">
+        <div class="grid">
+        <div class="live-tile"><span class="label">Speed</span><span class="big">–</span><span class="unit">km/h</span></div>
+        <div class="live-tile"><span class="label">Pace</span><span class="big">–:––</span><span class="unit">/km</span></div>
+        </div>
+        <div class="grid">
+          <div class="live-tile live-tile--small"><span class="label">Distance</span><span class="value">– <small>km</small></span></div>
+          <div class="live-tile live-tile--small"><span class="label">Steps</span><span class="value">–</span></div>
+        </div>
+      </section>
+      <section class="recorder recorder--notice" id="no-device" aria-label="No device connected" data-component="recorder">
+        <MobileIcon name="circle-alert" :size="48" class="notice-error" />
+        <strong>No device connected</strong>
+        <p>Switch on your treadmill, pod or band. Poulpy connects to the ones you added as soon as they are nearby.</p>
+        <MobileButton size="md">Manage devices</MobileButton>
+      </section>
+  </div>
+  <MobileNavBar active="home" />
+</main>

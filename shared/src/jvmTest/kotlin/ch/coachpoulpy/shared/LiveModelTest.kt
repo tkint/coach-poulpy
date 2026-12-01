@@ -300,11 +300,11 @@ class LiveModelTest {
         live.startRecording("exercise:walk")
         assertNull(live.state.value.recording)
 
-        // It never showed up: back to the empty state.
+        // It never showed up: back to the empty state, with the numbers card still in place.
         advanceTimeBy(31.seconds)
         assertEquals(LiveConnection.EMPTY, live.state.value.connection)
         assertEquals(emptyList(), live.state.value.connecting)
-        assertEquals(emptyList(), live.state.value.tiles)
+        assertEquals(connecting.tiles, live.state.value.tiles)
     }
 
     @Test

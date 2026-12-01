@@ -1237,3 +1237,8 @@
 /* A small button keeps a 44 touch area (Accessibility). */
 .cp-screen .section-actions .icon-button::after { content: ''; position: absolute; inset: -6px; }
 .cp-screen .section-head:has(.section-actions) { margin-bottom: calc(-1 * var(--cp-space-xs)); }
+
+/* Live: the bottom card shows a notice (the loader while connecting, the error when no device was found) in the recorder's place. */
+.cp-screen .recorder--notice { align-items: center; text-align: center; padding: 16px var(--cp-space-md); }
+.cp-screen .recorder--notice p { font-size: 14px; line-height: 20px; color: var(--cp-on-surface-variant); }
+.cp-screen .recorder--notice .notice-error { color: var(--cp-error); }

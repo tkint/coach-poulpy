@@ -270,7 +270,7 @@ class LiveModel(
     private var savedWorkouts = emptyList<Workout>()
     private var latest: MergedReading? = null
 
-    /** What the devices being connected usually measure, for placeholder tiles before any is connected. */
+    /** What the devices last being connected usually measure, for placeholder tiles before any is connected, and when none was found. */
     private var expected = emptySet<Quantity>()
 
     /** Steps since the recording started, or since connecting when not recording. */
@@ -406,7 +406,8 @@ class LiveModel(
             connecting.isNotEmpty() -> LiveConnection.CONNECTING
             else -> LiveConnection.EMPTY
         }
-        expected = if (connection == LiveConnection.CONNECTING) connecting.flatMap { it.provides }.toSet() else emptySet()
+        // Kept once the search ends empty-handed, so the numbers card stays where it was.
+        if (connecting.isNotEmpty()) expected = connecting.flatMap { it.provides }.toSet()
         _state.update {
             it.copy(
                 connectedCount = d.connectedCount,
