@@ -63,6 +63,17 @@ class SyncRoutesTest {
         """{"type":"session-events","sessionId":"$id","events":[""" +
             seqs.joinToString(",") { """{"seq":$it,"at":"2026-11-07T07:3$it:00Z","payload":{"type":"set","n":$it}}""" } + "]}"
 
+    private fun planned(title: String = "Leg day", plan: String? = PLAN) =
+        session(title = title).dropLast(1) + (if (plan != null) ""","plan":{"version":1,"content":$plan}}""" else "}")
+
+    private fun log(vararg seqs: Int, id: String = SESSION) =
+        """{"type":"session-log","sessionId":"$id","events":[""" +
+            seqs.joinToString(",") { """{"seq":$it,"kind":"setDone","version":1,"at":"2026-11-07T07:3$it:00Z","elapsedMs":${it * 60_000},"payload":{"set":"s$it","done":{"reps":7}}}""" } + "]}"
+
+    private fun readings(vararg seqs: Int, id: String = SESSION) =
+        """{"type":"session-readings","sessionId":"$id","readings":[""" +
+            seqs.joinToString(",") { """{"seq":$it,"at":"2026-11-07T07:3$it:00Z","elapsedMs":${it * 1000},"occurrence":"s1","heartRateBpm":12$it,"machineElapsedMs":${it * 1000}}""" } + "]}"
+
     private fun deleted(id: String = SESSION) = """{"type":"session-deleted","sessionId":"$id","deletedAt":"2026-11-07T09:00:00Z"}"""
 
     @Test
@@ -87,6 +98,57 @@ class SyncRoutesTest {
         val after = pull(cursor).page()
         assertEquals(0, after.changes.size)
         assertEquals(cursor, after.cursor)
+    }
+
+    @Test
+    fun aSessionComesBackWithItsPlanLogAndReadings() {
+        assertEquals(OK, push(planned(), log(0, 1), readings(0, 1), log(2), readings(2)).status)
+        val page = pull().page()
+        assertEquals(listOf("session", "session-log", "session-readings", "session-log", "session-readings"), page.changes.types())
+        val plan = page.changes[0].jsonObject.getValue("plan").jsonObject
+        assertEquals(Json.parseToJsonElement(PLAN), plan.getValue("content"))
+        assertEquals("1", plan.getValue("version").jsonPrimitive.content)
+        val entry = page.changes[1].jsonObject.getValue("events").jsonArray[1].jsonObject
+        assertEquals(listOf("1", "setDone", "1", "60000", "7"), listOf(entry.getValue("seq"), entry.getValue("kind"), entry.getValue("version"), entry.getValue("elapsedMs"), entry.getValue("payload").jsonObject.getValue("done").jsonObject.getValue("reps")).map { it.jsonPrimitive.content })
+        val reading = page.changes[2].jsonObject.getValue("readings").jsonArray[1].jsonObject
+        assertEquals(listOf("121", "s1", "1000"), listOf(reading.getValue("heartRateBpm"), reading.getValue("occurrence"), reading.getValue("machineElapsedMs")).map { it.jsonPrimitive.content })
+    }
+
+    @Test
+    fun pushingTheSamePlanLogAndReadingsAgainChangesNothing() {
+        push(planned(), log(0, 1), readings(0))
+        val cursor = pull().page().cursor
+        assertEquals(OK, push(planned(), log(0, 1), readings(0)).status)
+        assertEquals(0, pull(cursor).page().changes.size)
+    }
+
+    @Test
+    fun aHeaderWithoutAPlanKeepsThePlanStored() {
+        push(planned())
+        val cursor = pull().page().cursor
+        assertEquals(OK, push(planned(title = "Legs", plan = null)).status)
+        val header = pull(cursor).page().changes.single().jsonObject
+        assertEquals("Legs", header.getValue("title").jsonPrimitive.content)
+        assertEquals(Json.parseToJsonElement(PLAN), header.getValue("plan").jsonObject.getValue("content"))
+    }
+
+    @Test
+    fun theLogNeverArrivesBeforeItsSession() {
+        push(session(ended = false), log(0), readings(0))
+        push(planned())
+        assertEquals(listOf("session", "session-log", "session-readings", "session"), pull().page().changes.types())
+        assertEquals(BAD_REQUEST, push(log(0, id = OTHER)).status)
+        assertEquals(BAD_REQUEST, push(readings(0, id = OTHER)).status)
+    }
+
+    @Test
+    fun aDeletedSessionLosesItsPlanLogAndReadings() {
+        push(planned(), log(0), readings(0))
+        assertEquals(OK, push(deleted()).status)
+        val page = pull().page()
+        assertEquals(listOf("session-deleted"), page.changes.types())
+        push(planned(), log(1), readings(1))
+        assertEquals(listOf("session-deleted"), pull().page().changes.types())
     }
 
     @Test
@@ -192,5 +254,6 @@ class SyncRoutesTest {
         const val SESSION = "0190d4d2-0000-7000-8000-000000000002"
         const val OTHER = "0190d4d2-0000-7000-8000-000000000003"
         const val WORKOUT = "0190d4d2-0000-7000-8000-000000000009"
+        const val PLAN = """{"name":"Leg day","parts":[{"kind":"WORK","items":[]}]}"""
     }
 }

@@ -63,7 +63,7 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
     /** Achievements: Poulpy's tentacles and the badges. [memory] is the one the profile uses, so pain or rehab shows. */
     fun achievements(languageCode: String, memory: KeyValueStore): AchievementsModel {
         val profile = profile(memory)
-        return AchievementsModel(store, compiler, catalog, languageCode, AchievementLedger(memory), profile::painActive)
+        return AchievementsModel(store, languageCode, AchievementLedger(memory), profile::painActive)
     }
     fun library(languageCode: String) = LibraryModel(store, compiler, catalog, languageCode)
     /** [memory] is the one the profile uses, so the page can show the worked muscles that hurt. */
@@ -76,18 +76,18 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
     }
     /** A workout file's text, read for the preview before it is added to the library. */
     fun importWorkout(fileText: String, languageCode: String) = WorkoutImport(fileText, store, catalog, compiler, languageCode, ::units)
-    fun history(languageCode: String) = HistoryModel(store, compiler, languageCode)
+    fun history(languageCode: String) = HistoryModel(store, languageCode)
 
     /** You's Statistics: the sessions of a period, the latest weight, Poulpy's tentacles and the blocks shown. */
     fun you(languageCode: String, memory: KeyValueStore) = YouModel(history(languageCode), store, memory)
 
     /** The picture to share for a finished session of the history, the same one as straight after the session. */
     fun sessionShareCard(sessionId: String, units: UnitSystem, languageCode: String): ShareCard? =
-        SessionShare(store, compiler, languageCode).card(sessionId, units)
+        SessionShare(store, languageCode).card(sessionId, units)
 
     /** What opening a finished session shows: its figures and the exercises it went through; null when the session is gone. */
     fun sessionRecap(sessionId: String, languageCode: String): SessionRecap? =
-        SessionRecaps(store, compiler, catalog, languageCode, ::units).recap(sessionId)
+        SessionRecaps(store, languageCode, ::units).recap(sessionId)
 
     /** The .FIT file of a finished session, to import into Garmin Connect or upload to Strava; null when it never started. */
     fun sessionFitFile(sessionId: String): SessionFitFile? =
@@ -222,7 +222,7 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
         store.deleteSession(sessionId)
     }
 
-    private fun closeLeftOpen(record: SessionRecord) = store.closeLeftOpen(record, store.timelineOf(record, compiler))
+    private fun closeLeftOpen(record: SessionRecord) = store.closeLeftOpen(record)
 
     private fun player(workout: Workout, sessionId: String, languageCode: String) = PlayerModel(
         workout = workout,

@@ -124,6 +124,16 @@ VALUES (:sessionId, (SELECT COALESCE(MAX(seq), -1) + 1 FROM session_log WHERE se
 log:
 SELECT kind, version, payload FROM session_log WHERE session_id = ? ORDER BY seq;
 
+-- Sync (docs/accounts.md): the log as it is sent, the last entry written here, and entries pulled from the account.
+storedLog:
+SELECT * FROM session_log WHERE session_id = ? ORDER BY seq;
+
+lastLogSeq:
+SELECT COALESCE(MAX(seq), -1) FROM session_log WHERE session_id = ?;
+
+insertLogIfMissing:
+INSERT OR IGNORE INTO session_log(session_id, seq, kind, version, at, elapsed_ms, payload) VALUES ?;
+
 -- Written over, never moved back: an event or a checkpoint written late keeps the latest moment.
 saveCheckpoint {
     INSERT OR IGNORE INTO session_checkpoint(session_id, at, elapsed_ms) VALUES (:sessionId, :at, :elapsedMs);
@@ -139,6 +149,12 @@ VALUES (:sessionId, (SELECT COALESCE(MAX(seq), -1) + 1 FROM session_reading WHER
 
 readings:
 SELECT * FROM session_reading WHERE session_id = ? ORDER BY seq;
+
+lastReadingSeq:
+SELECT COALESCE(MAX(seq), -1) FROM session_reading WHERE session_id = ?;
+
+insertReadingIfMissing:
+INSERT OR IGNORE INTO session_reading VALUES ?;
 
 insertSetDone:
 INSERT INTO session_set_done VALUES ?;

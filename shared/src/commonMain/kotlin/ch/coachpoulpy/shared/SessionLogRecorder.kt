@@ -35,8 +35,8 @@ import kotlin.time.TimeSource
  * becomes session events on the plan's occurrences, written at once with the time elapsed on [time], the phone's
  * monotonic clock. [keepAlive] moves the checkpoint up every few seconds, so a killed session resumes at that second.
  *
- * CLEANUP: #571 #573 the player and Live still write the engine's phase events too, which the recap, statistics,
- * achievements, the FIT file, the share card and sync read; stop writing them once those read the log.
+ * CLEANUP: #573 the player and Live still write the engine's phase events too, which sync and the server's account
+ * export read; stop writing them once those read the log.
  */
 internal class SessionLogRecorder private constructor(
     private val store: LocalStore,

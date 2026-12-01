@@ -300,11 +300,11 @@ class LiveModelTest {
         live.startRecording("exercise:walk")
         assertNull(live.state.value.recording)
 
-        // It never showed up: back to the empty state.
+        // It never showed up: back to the empty state, with the numbers card still in place.
         advanceTimeBy(31.seconds)
         assertEquals(LiveConnection.EMPTY, live.state.value.connection)
         assertEquals(emptyList(), live.state.value.connecting)
-        assertEquals(emptyList(), live.state.value.tiles)
+        assertEquals(connecting.tiles, live.state.value.tiles)
     }
 
     @Test
@@ -810,7 +810,9 @@ class LiveModelTest {
         val saved = store.finishedSessions().first().single()
         assertEquals(stoppedAt, saved.record.endedAt)
         assertEquals(30.seconds, saved.totals?.active)
-        assertEquals(58.0, saved.totals?.distanceMeters) // from the first reading in the recording to the last
+        // From the first reading in the recording to the last one written: readings go in small batches (ADR 0035), so the
+        // one taken in the last second died with the app.
+        assertEquals(56.0, saved.totals?.distanceMeters)
     }
 
     @Test

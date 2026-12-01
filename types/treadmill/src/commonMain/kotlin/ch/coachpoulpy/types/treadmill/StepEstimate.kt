@@ -1,6 +1,7 @@
 package ch.coachpoulpy.types.treadmill
 
 import ch.coachpoulpy.core.engine.SessionEvent
+import ch.coachpoulpy.core.model.Reading
 import kotlin.math.roundToInt
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -30,7 +31,20 @@ object StepEstimate {
     /** Walking step length in metres: short shuffling steps when slow, longer strides when brisk. */
     private fun stepLength(kmh: Double) = 0.25 + 0.095 * kmh
 
-    /** Steps over a recorded session, from its speed samples. */
+    /** Steps over a recorded session, from its readings. */
+    fun stepsOf(readings: List<Reading>): Int? {
+        val counter = StepCounter()
+        var sawSpeed = false
+        readings.forEach { reading ->
+            reading.metrics.speedKmh?.let { sawSpeed = true; counter.add(reading.at, it) }
+        }
+        return if (sawSpeed) counter.steps else null
+    }
+
+    /**
+     * Steps over a recorded session, from its speed samples in the engine's phase-index events.
+     * CLEANUP: #568 only the old-format reader and Live's own summary still use the engine's events.
+     */
     fun steps(events: List<SessionEvent>): Int? {
         val counter = StepCounter()
         var sawSpeed = false

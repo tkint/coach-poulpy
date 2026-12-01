@@ -22,6 +22,8 @@ struct RootView: View {
     @State private var tab = AppTab.home
     @State private var librarySection = LibrarySection.workouts
     @State private var settingsPath = NavigationPath()
+    /// Devices opened from Live: going back from that page returns to Live, not to Settings.
+    @State private var devicesFromLive = false
     /// Live over the tabs, from Record on Home or a recording left open.
     @State private var liveOpen = false
     @State private var incoming: IncomingWorkoutFile?
@@ -54,10 +56,18 @@ struct RootView: View {
         // Recording a walk or run takes the whole display, with a way back to Home; recording goes on after closing.
         .fullScreenCover(isPresented: $liveOpen) {
             LiveView(graph: graph, onManageDevices: {
+                devicesFromLive = true
                 settingsPath = NavigationPath([SettingsPage.settings, SettingsPage.devices])
                 tab = .you
                 liveOpen = false
             }, onClose: { liveOpen = false })
+        }
+        .onChange(of: settingsPath.count) { count in
+            if devicesFromLive && count < 2 {
+                devicesFromLive = false
+                tab = .home
+                liveOpen = true
+            }
         }
         // Text without its own font (list rows, buttons, forms) is set in Nunito.
         .font(.poulpy(.body))

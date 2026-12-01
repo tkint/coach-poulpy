@@ -69,6 +69,8 @@ COMMENT ON COLUMN session.workout_version IS 'The exact version of the workout f
 COMMENT ON COLUMN session.title IS 'Name shown in History.';
 COMMENT ON COLUMN session.format IS 'The workout''s format when the session started: CIRCUIT or SETS.';
 COMMENT ON COLUMN session.totals IS 'JSONB: the phone''s saved SessionTotals (active time, sets done, skipped and planned, distance, heart rate, and so on).';
+COMMENT ON COLUMN session.plan_version IS 'The format version of plan. Null until the phone sent a plan.';
+COMMENT ON COLUMN session.plan IS 'JSONB: the session plan, a copy of what was planned with an id per step, set and rest (ADR 0035). A header pushed without one keeps it.';
 COMMENT ON COLUMN session.deleted_at IS 'When the session was deleted from History. Null otherwise.';
 COMMENT ON COLUMN session.change_number IS 'Position of the last change to this row in the account''s stream of changes.';
 
@@ -79,6 +81,24 @@ COMMENT ON COLUMN session_event.seq IS 'Place of the event in the session''s log
 COMMENT ON COLUMN session_event.at IS 'When it happened, by the phone''s clock.';
 COMMENT ON COLUMN session_event.payload IS 'JSONB: the event itself, such as started, phaseCompleted, paused, finished or a device sample.';
 COMMENT ON COLUMN session_event.change_number IS 'Position of this row in the account''s stream of changes.';
+
+COMMENT ON TABLE session_log IS 'One entry of a session''s log about the occurrences of its plan, never changed once stored (ADR 0035).';
+COMMENT ON COLUMN session_log.account_id IS 'Owner of the session.';
+COMMENT ON COLUMN session_log.session_id IS 'The session this entry belongs to.';
+COMMENT ON COLUMN session_log.seq IS 'Place of the entry in the session''s log.';
+COMMENT ON COLUMN session_log.kind IS 'What happened, such as setDone, restStarted, paused or finished.';
+COMMENT ON COLUMN session_log.version IS 'The version of the kind''s format the phone wrote.';
+COMMENT ON COLUMN session_log.at IS 'When it happened, by the phone''s clock.';
+COMMENT ON COLUMN session_log.elapsed_ms IS 'Time elapsed in the session on the phone''s monotonic clock, in milliseconds.';
+COMMENT ON COLUMN session_log.payload IS 'JSONB: the entry''s fields, such as the occurrence and the values done.';
+COMMENT ON COLUMN session_log.change_number IS 'Position of this row in the account''s stream of changes.';
+
+COMMENT ON TABLE session_reading IS 'One reading from a connected machine during a session, never changed once stored (ADR 0035).';
+COMMENT ON COLUMN session_reading.account_id IS 'Owner of the session.';
+COMMENT ON COLUMN session_reading.session_id IS 'The session the reading was taken in.';
+COMMENT ON COLUMN session_reading.seq IS 'Place of the reading in the session''s readings.';
+COMMENT ON COLUMN session_reading.reading IS 'JSONB: the reading as the phone sent it: time, elapsed time, occurrence and every value measured.';
+COMMENT ON COLUMN session_reading.change_number IS 'Position of this row in the account''s stream of changes.';
 
 COMMENT ON TABLE workout_version IS 'One version of a workout. A version never changes once stored; a push may only add the version that follows the latest.';
 COMMENT ON COLUMN workout_version.account_id IS 'Owner of the workout.';

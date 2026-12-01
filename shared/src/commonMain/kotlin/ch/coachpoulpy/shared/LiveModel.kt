@@ -270,7 +270,7 @@ class LiveModel(
     private var savedWorkouts = emptyList<Workout>()
     private var latest: MergedReading? = null
 
-    /** What the devices being connected usually measure, for placeholder tiles before any is connected. */
+    /** What the devices last being connected usually measure, for placeholder tiles before any is connected, and when none was found. */
     private var expected = emptySet<Quantity>()
 
     /** Steps since the recording started, or since connecting when not recording. */
@@ -378,7 +378,7 @@ class LiveModel(
         }
         val last = events.lastOrNull()
         if (timeline == null || last == null || Session(timeline, events).state(last.at).status == SessionState.Status.FINISHED) {
-            store.closeLeftOpen(record, timeline ?: store.timelineOf(record, compiler))
+            store.closeLeftOpen(record)
             return
         }
         val log = SessionLogRecorder.reopen(store, id, timeline, events, catalog(), clock, time)
@@ -406,7 +406,8 @@ class LiveModel(
             connecting.isNotEmpty() -> LiveConnection.CONNECTING
             else -> LiveConnection.EMPTY
         }
-        expected = if (connection == LiveConnection.CONNECTING) connecting.flatMap { it.provides }.toSet() else emptySet()
+        // Kept once the search ends empty-handed, so the numbers card stays where it was.
+        if (connecting.isNotEmpty()) expected = connecting.flatMap { it.provides }.toSet()
         _state.update {
             it.copy(
                 connectedCount = d.connectedCount,
@@ -887,7 +888,7 @@ class LiveModel(
         recording = null
         finished.ticker?.cancel()
         store.finishSession(finished.sessionId, at)
-        store.saveTotals(finished.sessionId, sessionTotals(finished.session.events, finished.timeline))
+        store.saveSessionTotals(finished.sessionId)
         val summary = TreadmillSummary.of(finished.timeline, finished.session.events)
         _state.update { it.copy(recording = null, finishPrompt = null, summary = summary.toUi(finished.session.events)) }
     }

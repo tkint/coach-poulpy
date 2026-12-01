@@ -198,7 +198,7 @@ class PlayerModel internal constructor(
     fun finished(units: UnitSystem): FinishedScreen? {
         if (current().status != SessionState.Status.FINISHED) return null
         val poulpy = PoulpyCoach(languageCode).status(store.finishedSessionEndsNow(), clock.now())
-        return FinishedScreens.of(workout.name, workout, session.timeline, session.events, poulpy, units, languageCode, gentle = painActive())
+        return FinishedScreens.of(workout.name, store.recordedSession(sessionId), poulpy, units, languageCode, gentle = painActive())
     }
 
     /** Moves timed phases on. The ticker calls it; tests call it with a fake clock. */
@@ -234,7 +234,7 @@ class PlayerModel internal constructor(
             log?.write(listOf(event))
             if (event is SessionEvent.Finished) {
                 store.finishSession(sessionId, event.at)
-                store.saveTotals(sessionId, sessionTotals(session.events, session.timeline))
+                store.saveSessionTotals(sessionId)
                 ticker?.cancel()
             }
         }

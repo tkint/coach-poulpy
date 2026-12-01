@@ -2,6 +2,7 @@ package ch.coachpoulpy.shared
 
 import ch.coachpoulpy.core.engine.SessionEvent
 import ch.coachpoulpy.core.model.DeviceMetrics
+import ch.coachpoulpy.core.model.SessionCheckpoint
 import ch.coachpoulpy.core.model.SessionRecord
 import ch.coachpoulpy.core.model.SessionId
 import ch.coachpoulpy.core.model.SessionSource
@@ -10,6 +11,7 @@ import ch.coachpoulpy.core.model.WorkoutId
 import ch.coachpoulpy.core.model.WorkoutRef
 import ch.coachpoulpy.data.local.DriverFactory
 import ch.coachpoulpy.data.local.StoredSession
+import ch.coachpoulpy.data.local.saveCheckpoint
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -45,17 +47,24 @@ class UnfinishedSessionTest {
             title = workout.name,
             format = workout.format,
         )
-        graph.store.appendEvent("left", SessionEvent.Started(start))
-        graph.store.appendEvent("left", SessionEvent.PhaseCompleted(start + 12.minutes + 40.seconds, 0))
+        val events = listOf(SessionEvent.Started(start), SessionEvent.PhaseCompleted(start + 12.minutes + 40.seconds, 0))
+        events.forEach { graph.store.appendEvent("left", it) }
+        graph.writeLog("left", start, events, workout)
         return "left"
     }
 
     /** A free walk recorded in Live, killed 20 minutes in, after its last treadmill reading. */
     private fun leftInLive(): String {
         graph.store.startSession(SessionRecord(SessionId("walk"), SessionSource.DEVICE_ONLY, startedAt = start), title = "Walk")
-        graph.store.appendEvent("walk", SessionEvent.Started(start))
-        graph.store.appendEvent("walk", SessionEvent.Sample(start + 1.seconds, DeviceMetrics(speedKmh = 5.0, distanceMeters = 0.0)))
-        graph.store.appendEvent("walk", SessionEvent.Sample(start + 20.minutes, DeviceMetrics(speedKmh = 5.0, distanceMeters = 1_600.0)))
+        val events = listOf(
+            SessionEvent.Started(start),
+            SessionEvent.Sample(start + 1.seconds, DeviceMetrics(speedKmh = 5.0, distanceMeters = 0.0)),
+            SessionEvent.Sample(start + 20.minutes, DeviceMetrics(speedKmh = 5.0, distanceMeters = 1_600.0)),
+        )
+        events.forEach { graph.store.appendEvent("walk", it) }
+        graph.writeLog("walk", start, events, freeRun = true)
+        // The app moves the checkpoint up every few seconds: the last time it was alive.
+        graph.store.saveCheckpoint("walk", SessionCheckpoint(start + 20.minutes, 20.minutes))
         return "walk"
     }
 

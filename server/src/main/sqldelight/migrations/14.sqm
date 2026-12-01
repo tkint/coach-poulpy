@@ -1,0 +1,35 @@
+-- Sync of a session's plan, log and readings (#573, ADR 0035). The plan travels with the session's header
+-- and is kept on its row; a header pushed without one leaves it as it is. The log and the readings are
+-- never changed once stored, like the events before them (ADR 0003), and each row takes the account's next
+-- change number. A reading is kept whole as JSONB: the server never reads its values.
+
+ALTER TABLE session ADD COLUMN plan_version INTEGER;
+ALTER TABLE session ADD COLUMN plan JSONB;
+
+CREATE TABLE session_log (
+    account_id UUID NOT NULL,
+    session_id UUID NOT NULL,
+    seq BIGINT NOT NULL,
+    kind TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    at TIMESTAMPTZ NOT NULL,
+    elapsed_ms BIGINT NOT NULL,
+    payload JSONB NOT NULL,
+    change_number BIGINT NOT NULL,
+    PRIMARY KEY (account_id, session_id, seq),
+    FOREIGN KEY (account_id, session_id) REFERENCES session (account_id, id) ON DELETE CASCADE
+);
+
+CREATE INDEX session_log_changes ON session_log (account_id, change_number);
+
+CREATE TABLE session_reading (
+    account_id UUID NOT NULL,
+    session_id UUID NOT NULL,
+    seq BIGINT NOT NULL,
+    reading JSONB NOT NULL,
+    change_number BIGINT NOT NULL,
+    PRIMARY KEY (account_id, session_id, seq),
+    FOREIGN KEY (account_id, session_id) REFERENCES session (account_id, id) ON DELETE CASCADE
+);
+
+CREATE INDEX session_reading_changes ON session_reading (account_id, change_number);

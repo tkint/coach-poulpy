@@ -1,19 +1,14 @@
 package ch.coachpoulpy.shared
 
-import ch.coachpoulpy.core.engine.SessionEvent
-import ch.coachpoulpy.core.engine.Timeline
-import ch.coachpoulpy.core.engine.TimelineCompiler
 import ch.coachpoulpy.core.model.SessionSource
-import ch.coachpoulpy.core.model.Workout
 import ch.coachpoulpy.core.stats.DoneSession
 import ch.coachpoulpy.core.stats.HistoryStats
 import ch.coachpoulpy.core.stats.PeriodTotals
 import ch.coachpoulpy.core.stats.SessionTotals
 import ch.coachpoulpy.data.local.LocalStore
 import ch.coachpoulpy.data.local.StoredSession
-import ch.coachpoulpy.types.treadmill.TreadmillModule
-import ch.coachpoulpy.types.treadmill.TreadmillSummary
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -122,7 +117,6 @@ data class CalendarMonth(
  */
 class HistoryModel internal constructor(
     private val store: LocalStore,
-    private val compiler: TimelineCompiler,
     private val languageCode: String,
     private val clock: Clock = Clock.System,
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
@@ -213,45 +207,19 @@ class HistoryModel internal constructor(
         )
     }
 
-    /** Sums up a session from before the history, and keeps its name and format while its workout is still here. */
+    /**
+     * Sums up a session whose summary was never kept, from its plan and log, and keeps its name and format. A session
+     * with no plan (recorded before ADR 0035, until #572 migrates it) has nothing to sum up and does not count.
+     */
     private fun backfill(session: StoredSession): SessionTotals {
         val id = session.record.id.value
-        val events = store.events(id)
-        val workout = session.record.workout?.let { store.workout(it.workoutId, it.version) }
-        val format = session.format ?: workout?.format
-        val totals = sessionTotals(events, sessionTimeline(session, workout, compiler))
-        store.saveDetails(id, session.title ?: workout?.name, format, totals)
+        val recorded = store.recordedSession(id) ?: return SessionTotals(active = Duration.ZERO)
+        val totals = sessionTotals(recorded)
+        store.saveDetails(id, session.title ?: recorded.plan.name, session.format ?: recorded.plan.workoutFormat, totals)
         return totals
     }
 
     private fun PeriodTotals.toUi() = PeriodUi(sessions, active.inWholeMinutes.toInt(), distanceMeters)
-}
-
-/**
- * Time and sets of a session, plus what a connected machine reported. [timeline] is
- * the plan it followed, or null when that is no longer on the phone.
- */
-internal fun sessionTotals(events: List<SessionEvent>, timeline: Timeline?): SessionTotals {
-    val totals = SessionTotals.of(events, timeline)
-    if (events.none { it is SessionEvent.Sample }) return totals
-    // The machine totals do not depend on the plan's phases.
-    val machine = TreadmillSummary.of(timeline ?: Timeline(emptyList()), events)
-    return totals.copy(
-        distanceMeters = machine.distanceMeters,
-        averageSpeedKmh = machine.averageSpeedKmh,
-        averageHeartRateBpm = machine.averageHeartRateBpm,
-        maxHeartRateBpm = machine.maxHeartRateBpm,
-        energyKcal = machine.energyKcal,
-        estimatedSteps = machine.estimatedSteps,
-    )
-}
-
-/** The plan a stored session followed, or null when its workout is no longer on the phone. */
-internal fun sessionTimeline(session: StoredSession, workout: Workout?, compiler: TimelineCompiler): Timeline? = when {
-    workout != null -> runCatching { compiler.compile(workout) }.getOrNull()
-    session.record.source == SessionSource.DEVICE_ONLY -> TreadmillModule.freeRun
-    session.record.workout == null -> compiler.compile(LiveModel.demoIntervals)
-    else -> null
 }
 
 /** A finished session as the history and Home show it. */
