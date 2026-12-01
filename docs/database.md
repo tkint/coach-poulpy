@@ -26,8 +26,10 @@ What a phone pushes and pulls, all owned by an account. Each table keeps the acc
 
 Two kinds of table, by how conflicts are settled ([ADR 0006](./adr/0006-sync-keeps-both-edits.md)):
 
-- **Never changed once stored.** `session_event` ([ADR 0003](./adr/0003-sessions-are-append-only-event-logs.md)) and `workout_version`. A push may only add the version that follows the latest; a phone that edited an older one forks a new workout.
+- **Never changed once stored.** `session_log`, `session_reading`, `session_event` ([ADR 0003](./adr/0003-sessions-are-append-only-event-logs.md), [ADR 0035](./adr/0035-a-session-keeps-its-plan-and-what-was-done.md)) and `workout_version`. A push may only add the version that follows the latest; a phone that edited an older one forks a new workout.
 - **Latest write wins.** `planned_workout`, `body_measurement` and `setting` keep the write with the latest `changed_at` the phone sent. A deletion is a write: `deleted`, or a null value.
+
+A session's plan is kept on its `session` row (`plan`, `plan_version`), since it travels with the header. A reading is one JSONB value: the server never reads what it measured.
 
 `workout_id` is not a foreign key: a workout is its versions, not a row. `session` and `workout_deletion` also keep a deletion as a row (`deleted_at`, or the deleted version). A newer version pushed after a deletion removes the `workout_deletion` row, so the edit wins.
 

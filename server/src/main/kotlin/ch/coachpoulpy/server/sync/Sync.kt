@@ -8,11 +8,16 @@ import ch.coachpoulpy.core.model.SessionChange
 import ch.coachpoulpy.core.model.SessionDeletedChange
 import ch.coachpoulpy.core.model.SessionEventsChange
 import ch.coachpoulpy.core.model.SessionId
+import ch.coachpoulpy.core.model.SessionLogChange
+import ch.coachpoulpy.core.model.SessionReadingsChange
 import ch.coachpoulpy.core.model.SessionSource
 import ch.coachpoulpy.core.model.SettingChange
 import ch.coachpoulpy.core.model.SyncChange
 import ch.coachpoulpy.core.model.SyncPage
 import ch.coachpoulpy.core.model.SyncedEvent
+import ch.coachpoulpy.core.model.SyncedLogEvent
+import ch.coachpoulpy.core.model.SyncedPlan
+import ch.coachpoulpy.core.model.SyncedReading
 import ch.coachpoulpy.core.model.Workout
 import ch.coachpoulpy.core.model.WorkoutDeletedChange
 import ch.coachpoulpy.core.model.WorkoutFormat
@@ -57,6 +62,8 @@ class Sync(private val database: Database) {
             when (change) {
                 is SessionChange -> apply(account, index, change)
                 is SessionEventsChange -> apply(account, index, change)
+                is SessionLogChange -> apply(account, index, change)
+                is SessionReadingsChange -> apply(account, index, change)
                 is SessionDeletedChange -> apply(account, index, change)
                 // Later versions of a stale workout are stale too; every one is named in the answer.
                 is WorkoutVersionChange -> if (change.workout.id in stale || !apply(account, index, change)) stale += change.workout.id
@@ -75,7 +82,15 @@ class Sync(private val database: Database) {
         val fetch = limit + 1L
         val sessions = queries.sessionsAfter(account, after, fetch).executeAsList().map { Row(it.change_number, change = it.toChange()) }
         val events = queries.eventsAfter(account, after, fetch).executeAsList().map {
-            Row(it.change_number, event = SessionId(it.session_id.toString()) to SyncedEvent(it.seq, it.at.toKotlin(), json.decodeFromString(JsonObject.serializer(), it.payload)))
+            val event = SyncedEvent(it.seq, it.at.toKotlin(), json.decodeFromString(JsonObject.serializer(), it.payload))
+            Row(it.change_number, change = SessionEventsChange(SessionId(it.session_id.toString()), listOf(event)))
+        }
+        val log = queries.logAfter(account, after, fetch).executeAsList().map {
+            val entry = SyncedLogEvent(it.seq, it.kind, it.version, it.at.toKotlin(), it.elapsed_ms, json.decodeFromString(JsonObject.serializer(), it.payload))
+            Row(it.change_number, change = SessionLogChange(SessionId(it.session_id.toString()), listOf(entry)))
+        }
+        val readings = queries.readingsAfter(account, after, fetch).executeAsList().map {
+            Row(it.change_number, change = SessionReadingsChange(SessionId(it.session_id.toString()), listOf(json.decodeFromString(SyncedReading.serializer(), it.reading))))
         }
         val versions = queries.workoutVersionsAfter(account, after, fetch).executeAsList().map {
             val workout = json.decodeFromString(Workout.serializer(), it.content!!)
@@ -101,7 +116,7 @@ class Sync(private val database: Database) {
         val settings = queries.settingsAfter(account, after, fetch).executeAsList().map {
             Row(it.change_number, change = SettingChange(it.key, it.value_, it.changed_at.toKotlin()))
         }
-        val rows = (sessions + events + versions + deletions + planned + measurements + settings).sortedBy { it.number }
+        val rows = (sessions + events + log + readings + versions + deletions + planned + measurements + settings).sortedBy { it.number }
         val page = rows.take(limit)
         val cursor = page.lastOrNull()?.number ?: after
         SyncPage(group(account, page, after), cursor.toString(), more = rows.size > limit)
@@ -111,20 +126,24 @@ class Sync(private val database: Database) {
         val id = uuid(index, change.id.value)
         val workoutId = change.workout?.let { uuid(index, it.workoutId.value) }
         val stored = queries.sessionById(account, id).executeAsOneOrNull()
-        if (stored?.deleted_at != null || stored?.toChange() == change) return
-        val totals = change.totals?.let { json.encodeToString(JsonObject.serializer(), it) }
+        if (stored?.deleted_at != null) return
+        // A header without a plan, as from a phone that has none yet, keeps the plan already stored.
+        val header = if (change.plan == null) change.copy(plan = stored?.syncedPlan()) else change
+        if (stored?.toChange() == header) return
+        val totals = header.totals?.let { json.encodeToString(JsonObject.serializer(), it) }
+        val plan = header.plan?.let { json.encodeToString(JsonObject.serializer(), it.content) }
         val number = next(account)
-        val startedAt = change.startedAt.toOffset()
-        val endedAt = change.endedAt?.toOffset()
+        val startedAt = header.startedAt.toOffset()
+        val endedAt = header.endedAt?.toOffset()
         if (stored == null) {
             queries.insertSession(
-                account, id, change.source.name, startedAt, endedAt, workoutId, change.workout?.version,
-                change.title, change.format?.name, totals, number,
+                account, id, header.source.name, startedAt, endedAt, workoutId, header.workout?.version,
+                header.title, header.format?.name, totals, header.plan?.version, plan, number,
             )
         } else {
             queries.updateSession(
-                change.source.name, startedAt, endedAt, workoutId, change.workout?.version,
-                change.title, change.format?.name, totals, number, account, id,
+                header.source.name, startedAt, endedAt, workoutId, header.workout?.version,
+                header.title, header.format?.name, totals, header.plan?.version, plan, number, account, id,
             )
         }
     }
@@ -140,6 +159,34 @@ class Sync(private val database: Database) {
                 queries.insertEvent(account, id, event.seq, event.at.toOffset(), payload, next(account))
             }
         }
+    }
+
+    /** Stores the log entries not stored yet: only the phone that records a session writes its log (ADR 0035). */
+    private fun apply(account: UUID, index: Int, change: SessionLogChange) {
+        val id = recordedSession(account, index, change.sessionId) ?: return
+        change.events.forEach { entry ->
+            if (!queries.hasLogEntry(account, id, entry.seq).executeAsOne()) {
+                val payload = json.encodeToString(JsonObject.serializer(), entry.payload)
+                queries.insertLogEntry(account, id, entry.seq, entry.kind, entry.version, entry.at.toOffset(), entry.elapsedMs, payload, next(account))
+            }
+        }
+    }
+
+    private fun apply(account: UUID, index: Int, change: SessionReadingsChange) {
+        val id = recordedSession(account, index, change.sessionId) ?: return
+        change.readings.forEach { reading ->
+            if (!queries.hasReading(account, id, reading.seq).executeAsOne()) {
+                queries.insertReading(account, id, reading.seq, json.encodeToString(SyncedReading.serializer(), reading), next(account))
+            }
+        }
+    }
+
+    /** The session a change of its log or readings belongs to, or null when it was deleted. */
+    private fun recordedSession(account: UUID, index: Int, sessionId: SessionId): UUID? {
+        val id = uuid(index, sessionId.value)
+        val stored = queries.sessionById(account, id).executeAsOneOrNull()
+            ?: throw InvalidChange(index, "The session's header must be pushed before its log and readings")
+        return id.takeIf { stored.deleted_at == null }
     }
 
     private fun apply(account: UUID, index: Int, change: SessionDeletedChange) {
@@ -216,34 +263,35 @@ class Sync(private val database: Database) {
     }
 
     /**
-     * Turns a page of rows into changes, joining the events of one session that follow each other.
-     * Events whose header changed after the cursor come after their header's latest version, so
-     * a phone never gets events for a session it doesn't have yet; that header comes again at its
-     * own place, which changes nothing on the phone.
+     * Turns a page of rows into changes, joining the events, log entries and readings of one session
+     * that follow each other. Those whose header changed after the cursor come after their header's
+     * latest version, so a phone never gets them for a session it doesn't have yet; that header comes
+     * again at its own place, which changes nothing on the phone.
      */
     private fun group(account: UUID, page: List<Row>, after: Long): List<SyncChange> {
         val changes = mutableListOf<SyncChange>()
         val headersSent = mutableSetOf<SessionId>()
         page.forEach { row ->
-            row.change?.let {
-                changes += it
-                if (it is SessionChange) headersSent += it.id
+            val change = row.change
+            val sessionId = change.recordOf()
+            if (sessionId == null) {
+                changes += change
+                if (change is SessionChange) headersSent += change.id
+                return@forEach
             }
-            row.event?.let { (sessionId, event) ->
-                val last = changes.lastOrNull()
-                if (last is SessionEventsChange && last.sessionId == sessionId) {
-                    changes[changes.lastIndex] = last.copy(events = last.events + event)
-                } else {
-                    if (sessionId !in headersSent) {
-                        val header = queries.sessionById(account, UUID.fromString(sessionId.value)).executeAsOne()
-                        if (header.change_number > after) {
-                            header.toChange()?.let { changes += it }
-                            headersSent += sessionId
-                        }
-                    }
-                    changes += SessionEventsChange(sessionId, listOf(event))
+            val joined = changes.lastOrNull()?.join(change)
+            if (joined != null) {
+                changes[changes.lastIndex] = joined
+                return@forEach
+            }
+            if (sessionId !in headersSent) {
+                val header = queries.sessionById(account, UUID.fromString(sessionId.value)).executeAsOne()
+                if (header.change_number > after) {
+                    header.toChange()?.let { changes += it }
+                    headersSent += sessionId
                 }
             }
+            changes += change
         }
         return changes
     }
@@ -254,7 +302,7 @@ class Sync(private val database: Database) {
         ?.takeIf { it.toString() == value.lowercase() }
         ?: throw InvalidChange(index, "$value is not a UUID")
 
-    private class Row(val number: Long, val change: SyncChange? = null, val event: Pair<SessionId, SyncedEvent>? = null)
+    private class Row(val number: Long, val change: SyncChange)
 
     companion object {
         private val json = Json
@@ -265,20 +313,41 @@ private fun Instant.toOffset(): OffsetDateTime = OffsetDateTime.ofInstant(toJava
 
 private fun OffsetDateTime.toKotlin(): Instant = toInstant().toKotlinInstant()
 
+/** The session whose events, log or readings this change carries, or null for any other change. */
+private fun SyncChange.recordOf(): SessionId? = when (this) {
+    is SessionEventsChange -> sessionId
+    is SessionLogChange -> sessionId
+    is SessionReadingsChange -> sessionId
+    else -> null
+}
+
+/** This change and [next] as one, when both carry the same kind of record of the same session. */
+private fun SyncChange.join(next: SyncChange): SyncChange? = when {
+    this is SessionEventsChange && next is SessionEventsChange && sessionId == next.sessionId -> copy(events = events + next.events)
+    this is SessionLogChange && next is SessionLogChange && sessionId == next.sessionId -> copy(events = events + next.events)
+    this is SessionReadingsChange && next is SessionReadingsChange && sessionId == next.sessionId -> copy(readings = readings + next.readings)
+    else -> null
+}
+
 /** The change a stored header stands for: its latest version, or its deletion. */
 private fun Session.toChange(): SyncChange? = when {
     deleted_at != null -> SessionDeletedChange(SessionId(id.toString()), deleted_at.toKotlin())
-    else -> sessionChange(id, source, started_at, ended_at, workout_id, workout_version, title, format, totals)
+    else -> sessionChange(id, source, started_at, ended_at, workout_id, workout_version, title, format, totals, plan_version, plan)
 }
+
+private fun Session.syncedPlan(): SyncedPlan? = syncedPlan(plan_version, plan)
 
 private fun ch.coachpoulpy.server.db.SessionsAfter.toChange(): SyncChange = when {
     deleted_at != null -> SessionDeletedChange(SessionId(id.toString()), deleted_at.toKotlin())
-    else -> sessionChange(id, source, started_at, ended_at, workout_id, workout_version, title, format, totals)
+    else -> sessionChange(id, source, started_at, ended_at, workout_id, workout_version, title, format, totals, plan_version, plan)
 }
+
+private fun syncedPlan(version: Int?, content: String?): SyncedPlan? =
+    if (version == null || content == null) null else SyncedPlan(version, Json.decodeFromString(JsonObject.serializer(), content))
 
 private fun sessionChange(
     id: UUID, source: String, startedAt: OffsetDateTime, endedAt: OffsetDateTime?, workoutId: UUID?, workoutVersion: Int?,
-    title: String?, format: String?, totals: String?,
+    title: String?, format: String?, totals: String?, planVersion: Int?, plan: String?,
 ) = SessionChange(
     id = SessionId(id.toString()),
     source = SessionSource.valueOf(source),
@@ -288,4 +357,5 @@ private fun sessionChange(
     title = title,
     format = format?.let(WorkoutFormat::valueOf),
     totals = totals?.let { Json.decodeFromString(JsonObject.serializer(), it) },
+    plan = syncedPlan(planVersion, plan),
 )
