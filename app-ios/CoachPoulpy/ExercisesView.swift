@@ -203,7 +203,7 @@ struct ExerciseList<Row: View>: View {
 }
 
 /// The icon-only filter chip; filled, with how many are ticked, while its filter is on.
-private struct FilterChipButton: View {
+struct FilterChipButton: View {
     let icon: Lucide
     let count: Int
     let name: Text
@@ -239,7 +239,7 @@ private struct FilterChipButton: View {
 }
 
 /// One line of an option sheet: what is ticked, its name, and how many exercises it lists.
-private struct FilterOptionRow<Value: Hashable> {
+struct FilterOptionRow<Value: Hashable> {
     let value: Value
     let label: String
     let countLabel: String
@@ -247,20 +247,27 @@ private struct FilterOptionRow<Value: Hashable> {
 
 /// Tick what you want: the list then only offers exercises that fit. "Show N exercises"
 /// counts live and applies; "Clear" removes the filter.
-private struct FilterOptionSheet<Value: Hashable>: View {
+struct FilterOptionSheet<Value: Hashable>: View {
     let title: LocalizedStringKey
     let hint: LocalizedStringKey
     let rows: [FilterOptionRow<Value>]
     let fitting: (Set<Value>) -> Int
     let apply: (Set<Value>) -> Void
+    /// What the button that applies says, from how many fit: "Show 4 exercises" in the library, sessions in the diary.
+    let showLabel: (Int) -> Text
     @State private var pending: Set<Value>
 
-    init(title: LocalizedStringKey, hint: LocalizedStringKey, rows: [FilterOptionRow<Value>], ticked: Set<Value>, fitting: @escaping (Set<Value>) -> Int, apply: @escaping (Set<Value>) -> Void) {
+    init(
+        title: LocalizedStringKey, hint: LocalizedStringKey, rows: [FilterOptionRow<Value>], ticked: Set<Value>,
+        showLabel: @escaping (Int) -> Text = { Text("exercises.filterShow \($0)") },
+        fitting: @escaping (Set<Value>) -> Int, apply: @escaping (Set<Value>) -> Void
+    ) {
         self.title = title
         self.hint = hint
         self.rows = rows
         self.fitting = fitting
         self.apply = apply
+        self.showLabel = showLabel
         _pending = State(initialValue: ticked)
     }
 
@@ -292,7 +299,7 @@ private struct FilterOptionSheet<Value: Hashable>: View {
                         Divider()
                     }
                 }
-                FilterSheetActions(count: fitting(pending), clear: { apply([]) }, show: { apply(pending) })
+                FilterSheetActions(label: showLabel(fitting(pending)), clear: { apply([]) }, show: { apply(pending) })
             }
             .padding(.horizontal, PoulpySpace.lg)
             .padding(.top, 24)
@@ -304,15 +311,23 @@ private struct FilterOptionSheet<Value: Hashable>: View {
 }
 
 /// Zones: tap the parts of the body to work on the front and back figures; left and right count together.
-private struct ZonesSheet: View {
+struct ZonesSheet: View {
     let figure: BodyFigure
+    let hint: LocalizedStringKey
+    let showLabel: (Int) -> Text
     let fitting: (Set<String>) -> Int
     let apply: (Set<String>) -> Void
     @State private var pending: Set<String>
     @State private var side: Shared.BodyView = .front
 
-    init(figure: BodyFigure, picked: Set<String>, fitting: @escaping (Set<String>) -> Int, apply: @escaping (Set<String>) -> Void) {
+    init(
+        figure: BodyFigure, picked: Set<String>, hint: LocalizedStringKey = "exercises.zonesHint",
+        showLabel: @escaping (Int) -> Text = { Text("exercises.filterShow \($0)") },
+        fitting: @escaping (Set<String>) -> Int, apply: @escaping (Set<String>) -> Void
+    ) {
         self.figure = figure
+        self.hint = hint
+        self.showLabel = showLabel
         self.fitting = fitting
         self.apply = apply
         _pending = State(initialValue: picked)
@@ -322,7 +337,7 @@ private struct ZonesSheet: View {
         let summary: String = Zones.shared.summary(picked: pending, languageCode: Language.code)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                SheetHeading(title: "exercises.zones", hint: "exercises.zonesHint")
+                SheetHeading(title: "exercises.zones", hint: hint)
                 Picker("exercises.zones", selection: $side) {
                     Text("profile.figureFront").tag(Shared.BodyView.front)
                     Text("profile.figureBack").tag(Shared.BodyView.back)
@@ -337,7 +352,7 @@ private struct ZonesSheet: View {
                 } else {
                     Text(summary).font(.poulpy(.body).weight(.heavy)).foregroundStyle(PoulpyColor.onPrimaryContainer)
                 }
-                FilterSheetActions(count: fitting(pending), clear: { apply([]) }, show: { apply(pending) })
+                FilterSheetActions(label: showLabel(fitting(pending)), clear: { apply([]) }, show: { apply(pending) })
             }
             .padding(.horizontal, PoulpySpace.lg)
             .padding(.top, 24)
@@ -348,7 +363,7 @@ private struct ZonesSheet: View {
     }
 }
 
-private struct SheetHeading: View {
+struct SheetHeading: View {
     let title: LocalizedStringKey
     let hint: LocalizedStringKey
 
@@ -360,8 +375,8 @@ private struct SheetHeading: View {
     }
 }
 
-private struct FilterSheetActions: View {
-    let count: Int
+struct FilterSheetActions: View {
+    let label: Text
     let clear: () -> Void
     let show: () -> Void
 
@@ -373,7 +388,7 @@ private struct FilterSheetActions: View {
             }
             .buttonStyle(PoulpyButtonStyle(.secondary, size: .lg))
             Button(action: show) {
-                Text("exercises.filterShow \(count)")
+                label
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(PoulpyButtonStyle(.primary, size: .lg))

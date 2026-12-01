@@ -216,7 +216,7 @@ fun ExerciseList(
     val close = { sheet = null }
     when (sheet) {
         null -> Unit
-        FilterSheet.EQUIPMENT -> OptionSheet(
+        FilterSheet.EQUIPMENT -> FilterOptionSheet(
             title = stringResource(R.string.exercises_equipment),
             hint = stringResource(R.string.exercises_equipmentHint),
             rows = model.equipmentOptions.map { OptionRow(it.equipment, it.label, it.countLabel) },
@@ -228,7 +228,7 @@ fun ExerciseList(
             },
             onDismiss = close,
         )
-        FilterSheet.FOCUS -> OptionSheet(
+        FilterSheet.FOCUS -> FilterOptionSheet(
             title = stringResource(R.string.exercises_focus),
             hint = stringResource(R.string.exercises_focusHint),
             rows = model.focusOptions.map { OptionRow(it.value, it.label, it.countLabel) },
@@ -240,7 +240,7 @@ fun ExerciseList(
             },
             onDismiss = close,
         )
-        FilterSheet.POSITION -> OptionSheet(
+        FilterSheet.POSITION -> FilterOptionSheet(
             title = stringResource(R.string.exercises_position),
             hint = stringResource(R.string.exercises_positionHint),
             rows = model.positionOptions.map { OptionRow(it.value, it.label, it.countLabel) },
@@ -252,7 +252,7 @@ fun ExerciseList(
             },
             onDismiss = close,
         )
-        FilterSheet.TAGS -> OptionSheet(
+        FilterSheet.TAGS -> FilterOptionSheet(
             title = stringResource(R.string.exercises_tags),
             hint = stringResource(R.string.exercises_tagsHint),
             rows = model.tagOptions.map { OptionRow(it.value, it.label, it.countLabel) },
@@ -282,14 +282,14 @@ fun ExerciseList(
 private enum class FilterSheet { EQUIPMENT, FOCUS, POSITION, ZONES, TAGS }
 
 /** Saves a set of enum values as their names. */
-private inline fun <reified T : Enum<T>> enumSetSaver() =
+internal inline fun <reified T : Enum<T>> enumSetSaver() =
     listSaver<Set<T>, String>(save = { set -> set.map { it.name } }, restore = { names -> names.map { enumValueOf<T>(it) }.toSet() })
 
-private val stringSetSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
+internal val stringSetSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
 
 /** The icon-only filter chip; filled, with how many are ticked, while its filter is on. */
 @Composable
-private fun FilterChipButton(icon: ImageVector, count: Int, name: String, tickedLabel: String, onClick: () -> Unit) {
+internal fun FilterChipButton(icon: ImageVector, count: Int, name: String, tickedLabel: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val on = count > 0
     val label = if (on) tickedLabel else name
@@ -321,7 +321,7 @@ private fun FilterChipButton(icon: ImageVector, count: Int, name: String, ticked
 }
 
 /** One line of an option sheet: what is ticked, its name, and how many exercises it lists. */
-private class OptionRow<T>(val value: T, val label: String, val countLabel: String)
+internal class OptionRow<T>(val value: T, val label: String, val countLabel: String)
 
 /**
  * Tick what you want: the list then only offers exercises that fit. "Show N exercises"
@@ -329,7 +329,7 @@ private class OptionRow<T>(val value: T, val label: String, val countLabel: Stri
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun <T> OptionSheet(
+internal fun <T> FilterOptionSheet(
     title: String,
     hint: String,
     rows: List<OptionRow<T>>,
@@ -337,6 +337,7 @@ private fun <T> OptionSheet(
     fitting: (Set<T>) -> Int,
     onApply: (Set<T>) -> Unit,
     onDismiss: () -> Unit,
+    showLabel: @Composable (Int) -> String = { pluralStringResource(R.plurals.exercises_filterShow, it, it) },
 ) {
     var pending by remember { mutableStateOf(ticked) }
     val count = remember(pending) { fitting(pending) }
@@ -369,7 +370,7 @@ private fun <T> OptionSheet(
                     HorizontalDivider(color = MaterialTheme.colorScheme.surfaceVariant)
                 }
             }
-            SheetActions(count, onClear = { onApply(emptySet()) }, onShow = { onApply(pending) })
+            SheetActions(showLabel(count), onClear = { onApply(emptySet()) }, onShow = { onApply(pending) })
         }
     }
 }
@@ -377,13 +378,15 @@ private fun <T> OptionSheet(
 /** Zones: tap the parts of the body to work on the front and back figures; left and right count together. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ZonesSheet(
+internal fun ZonesSheet(
     figure: BodyFigure,
     language: String,
     picked: Set<String>,
     fitting: (Set<String>) -> Int,
     onApply: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
+    hint: String = stringResource(R.string.exercises_zonesHint),
+    showLabel: @Composable (Int) -> String = { pluralStringResource(R.plurals.exercises_filterShow, it, it) },
 ) {
     var pending by remember { mutableStateOf(picked) }
     var view by remember { mutableStateOf(BodyView.FRONT) }
@@ -397,7 +400,7 @@ private fun ZonesSheet(
             Modifier.verticalScroll(rememberScrollState()).padding(start = PoulpySpace.lg, end = PoulpySpace.lg, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            SheetHeading(stringResource(R.string.exercises_zones), stringResource(R.string.exercises_zonesHint))
+            SheetHeading(stringResource(R.string.exercises_zones), hint)
             SideSwitch(view, onChange = { view = it })
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 BodyMapFigure(figure, view, pending, language, width = 200.dp, onToggle = { pending = Zones.toggle(pending, it) })
@@ -407,13 +410,13 @@ private fun ZonesSheet(
                 fontWeight = FontWeight.ExtraBold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
-            SheetActions(count, onClear = { onApply(emptySet()) }, onShow = { onApply(pending) })
+            SheetActions(showLabel(count), onClear = { onApply(emptySet()) }, onShow = { onApply(pending) })
         }
     }
 }
 
 @Composable
-private fun SheetHeading(title: String, hint: String) {
+internal fun SheetHeading(title: String, hint: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(title, style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
         Text(hint, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -421,7 +424,7 @@ private fun SheetHeading(title: String, hint: String) {
 }
 
 @Composable
-private fun SheetActions(count: Int, onClear: () -> Unit, onShow: () -> Unit) {
+internal fun SheetActions(show: String, onClear: () -> Unit, onShow: () -> Unit) {
     Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         PoulpyButton(
             onClick = onClear,
@@ -432,7 +435,7 @@ private fun SheetActions(count: Int, onClear: () -> Unit, onShow: () -> Unit) {
             Text(stringResource(R.string.exercises_filterClear))
         }
         PoulpyButton(onClick = onShow, size = PoulpyButtonSize.Lg, modifier = Modifier.weight(1.6f)) {
-            Text(pluralStringResource(R.plurals.exercises_filterShow, count, count))
+            Text(show)
         }
     }
 }

@@ -219,6 +219,22 @@ internal class Labels(private val languageCode: String, private val units: () ->
 
     fun exercises(count: Int) = DomainText.countExercises(languageCode, count)
 
+    fun sessions(count: Int) = DomainText.countSessions(languageCode, count)
+
+    fun durationRange(range: DurationRange) = when (range) {
+        DurationRange.UNDER_20 -> DomainText.diaryRangeDurationUnder20(languageCode)
+        DurationRange.FROM_20_TO_30 -> DomainText.diaryRangeDuration20to30(languageCode)
+        DurationRange.FROM_30_TO_45 -> DomainText.diaryRangeDuration30to45(languageCode)
+        DurationRange.OVER_45 -> DomainText.diaryRangeDurationOver45(languageCode)
+    }
+
+    fun distanceRange(range: DistanceRange) = when (range) {
+        DistanceRange.UNDER_3 -> DomainText.diaryRangeDistanceUnder3(languageCode)
+        DistanceRange.FROM_3_TO_5 -> DomainText.diaryRangeDistance3to5(languageCode)
+        DistanceRange.FROM_5_TO_10 -> DomainText.diaryRangeDistance5to10(languageCode)
+        DistanceRange.OVER_10 -> DomainText.diaryRangeDistanceOver10(languageCode)
+    }
+
     /** The name a workout saved without one gets: its first exercise and how many others follow, "Squat (+2)". */
     fun autoName(first: String, others: Int) = DomainText.workoutAutoName(languageCode, others, first)
 

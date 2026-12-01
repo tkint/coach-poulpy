@@ -60,6 +60,9 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
         val profile = profile(memory)
         return HomeModel(store, compiler, catalog, languageCode, discardOpen = ::discardOpen, painActive = profile::painActive, ledger = AchievementLedger(memory))
     }
+    /** Search and filters over the finished sessions as they are now, read once: open a new one each time the search shows. */
+    fun diarySearch(languageCode: String): DiarySearchModel = DiarySearchModel.of(store, catalog, languageCode)
+
     /** Achievements: Poulpy's tentacles and the badges. [memory] is the one the profile uses, so pain or rehab shows. */
     fun achievements(languageCode: String, memory: KeyValueStore): AchievementsModel {
         val profile = profile(memory)
