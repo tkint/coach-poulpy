@@ -324,6 +324,7 @@
     "sets": "{done, number} sur {planned, number} séries",
     "deleteTitle": "Retirer cette séance de l’historique ?",
     "deleteBody": "Elle disparaît de votre historique et de vos statistiques. C’est définitif.",
+    "createWorkout": "Créer une séance",
     "viewCalendar": "Calendrier",
     "viewStats": "Stats",
     "activeDays": "{days, plural, one {# jour actif · balayez pour changer de mois} many {# jours actifs · balayez pour changer de mois} other {# jours actifs · balayez pour changer de mois}}",

@@ -138,7 +138,7 @@ internal fun SessionCard(session: SessionRow, highlighted: Boolean, diary: Boole
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SessionDetailScreen(graph: AppGraph, language: String, sessionId: String, onBack: () -> Unit) {
+fun SessionDetailScreen(graph: AppGraph, language: String, sessionId: String, onBack: () -> Unit, onCreateWorkout: () -> Unit) {
     val model = remember(graph, language) { graph.history(language) }
     DisposableEffect(model) { onDispose { model.close() } }
     val state by model.state.collectAsStateWithLifecycle()
@@ -157,7 +157,7 @@ fun SessionDetailScreen(graph: AppGraph, language: String, sessionId: String, on
     val dateLine = recap?.let { listOfNotNull(dateTime(it.startedAtMillis), it.formatLabel).joinToString(" · ") }.orEmpty()
     if (recap != null && recap.muscles.heat.isNotEmpty()) {
         val figure = remember(graph, context) { graph.profile(AppPreferences(context)).profile.value.bodyFigure ?: BodyFigure.SHOULDERS }
-        SessionRecapSheet(recap, dateLine, figure, onBack = onBack, onShare = { sharing = true }, onDelete = { deleting = true })
+        SessionRecapSheet(recap, dateLine, figure, onBack = onBack, onShare = { sharing = true }, onCreateWorkout = onCreateWorkout, onDelete = { deleting = true })
     } else {
         Scaffold { padding ->
             Column(Modifier.padding(padding).fillMaxSize()) {
@@ -169,8 +169,10 @@ fun SessionDetailScreen(graph: AppGraph, language: String, sessionId: String, on
                             IconButton(onClick = { sharing = true }) {
                                 Icon(Lucide.Share2, contentDescription = stringResource(R.string.shareSession_title))
                             }
-                            IconButton(onClick = { deleting = true }) {
-                                Icon(Lucide.Trash, contentDescription = stringResource(R.string.action_delete))
+                            SessionMoreMenu(canCreateWorkout = recap?.canCreateWorkout == true, onCreateWorkout = onCreateWorkout, onDelete = { deleting = true }) { open ->
+                                IconButton(onClick = open) {
+                                    Icon(Lucide.EllipsisVertical, contentDescription = stringResource(R.string.action_more))
+                                }
                             }
                         }
                     },

@@ -90,11 +90,13 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
 
     /** What opening a finished session shows: its figures and the exercises it went through; null when the session is gone. */
     fun sessionRecap(sessionId: String, languageCode: String): SessionRecap? =
-        SessionRecaps(store, languageCode, ::units).recap(sessionId)
+        SessionRecaps(store, languageCode, ::units).recap(sessionId)?.let { recap ->
+            recap.copy(canCreateWorkout = store.recordedSession(sessionId)?.let { SessionWorkout.draft(it, catalog) } != null)
+        }
 
     /** The .FIT file of a finished session, to import into Garmin Connect or upload to Strava; null when it never started. */
     fun sessionFitFile(sessionId: String): SessionFitFile? =
-        SessionFitExport(compiler, catalog).file(store, sessionId, TimeZone.currentSystemDefault())
+        SessionFitExport.file(store, sessionId, TimeZone.currentSystemDefault())
 
     private var profileModel: ProfileModel? = null
 
@@ -169,6 +171,17 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
         val draft = WorkoutDraft.from(workout, catalog) ?: return null
         val copy = draft.copy(id = null, version = 1, name = Labels(languageCode).copyName(workout.name))
         return BuilderModel(copy, catalog, store, compiler, languageCode, ::units)
+    }
+
+    /**
+     * An unsaved workout of what a finished session actually did, opened in the builder to name and check
+     * (`Create a workout` in the session's menu). Null when the session is gone or cannot give one: see
+     * [SessionRecap.canCreateWorkout].
+     */
+    fun workoutFromSession(sessionId: String, languageCode: String): BuilderModel? {
+        val session = store.recordedSession(sessionId) ?: return null
+        val draft = SessionWorkout.draft(session, catalog) ?: return null
+        return BuilderModel(draft, catalog, store, compiler, languageCode, ::units)
     }
 
     private var accountModel: AccountModel? = null

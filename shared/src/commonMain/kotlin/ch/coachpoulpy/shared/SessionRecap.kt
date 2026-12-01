@@ -58,6 +58,8 @@ data class SessionRecap(
      * when there is no map to draw: a walk or a run, or a workout that is gone.
      */
     val muscles: WorkoutMuscles = WorkoutMuscles.NONE,
+    /** True when the session can give a workout of what was done (`Create a workout` in the session's menu). */
+    val canCreateWorkout: Boolean = false,
 )
 
 /**

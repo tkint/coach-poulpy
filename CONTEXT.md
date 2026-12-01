@@ -151,6 +151,10 @@ _Avoid_: Slot, phase (that is the engine's timeline)
 What opening a finished session shows: its figures, then each part of the workout with the exercises actually done in it (sets, reps or time, load, what was skipped). It is built from the session's events and never edited. In code, `SessionRecap`.
 _Avoid_: Session detail, session summary (that is the figures alone)
 
+**Workout from a session**:
+What "Create a workout" in a finished session's menu makes: an unsaved workout in the builder of what was actually done, read from the session's own plan and log (ADR 0035). Each exercise keeps its sets done, skipped ones left out, with the reps, time, distance and load done as targets (a walk or a run also takes the average speed a machine reported as its pace); the rest taken after a set, or the pause a step was ended in, is the rest after it; a repeat keeps the rounds started. In code, `SessionWorkout`.
+_Avoid_: Copy of a session
+
 **Timeline**:
 The flat run of work, rest and transition phases a workout compiles to before a session runs it. A free recording's timeline is open-ended: it grows one manual phase each time the user ends a step, and the pause between two steps is their rest.
 _Avoid_: Playlist, sequence
