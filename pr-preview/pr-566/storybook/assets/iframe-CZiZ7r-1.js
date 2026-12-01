@@ -1,1 +1,0 @@
-import{t as e}from"./iframe-Bn6oD6zd.js";e();
