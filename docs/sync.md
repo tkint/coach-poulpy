@@ -40,9 +40,11 @@ A pull also returns the phone's own changes. Applying a change twice changes not
 | --- | --- | --- |
 | `workout-version` | the `workout` as the shared Kotlin type (its id, `version`, name, format and parts), `baseVersion`, created at | Versions never change once made. The server takes version n + 1 only when its latest is n; the same version again with the same content changes nothing. Anything else is `stale-base`. |
 | `workout-deleted` | workout id, the version deleted, when | **The edit wins.** If another phone already pushed a newer version, the delete is ignored and the workout comes back on the phone that deleted it. |
-| `session` | the session's header: id, source, workout id and version, start, end, name, format, totals | Only the phone that recorded a session writes it, so the latest push of its header wins. |
-| `session-events` | session id, and events with their `seq`, time and payload | A union: an event already stored by `(session id, seq)` is skipped ([ADR 0003](./adr/0003-sessions-are-append-only-event-logs.md)). |
-| `session-deleted` | session id, when | Deletes the session and its events on every phone; it can't come back, since nobody else edits it. |
+| `session` | the session's header: id, source, workout id and version, start, end, name, format, totals, and its session `plan` with the plan's format `version` once the phone has one | Only the phone that recorded a session writes it, so the latest push of its header wins. A header without a plan keeps the plan already stored ([ADR 0035](./adr/0035-a-session-keeps-its-plan-and-what-was-done.md)). |
+| `session-log` | session id, and log entries with their `seq`, `kind`, the kind's `version`, time, `elapsedMs` and payload | A union by `(session id, seq)`, like events. The phone writes its sets, steps and rests done again from the plan and the log it now has. |
+| `session-readings` | session id, and readings with their `seq`, time, `elapsedMs`, occurrence and every value measured | A union by `(session id, seq)`. The phone sends each batch it writes as one change. |
+| `session-events` | session id, and events with their `seq`, time and payload | A union: an event already stored by `(session id, seq)` is skipped ([ADR 0003](./adr/0003-sessions-are-append-only-event-logs.md)). The engine's phase events, still written beside the log until the screens read it ([#571](https://github.com/tkint/coach-poulpy/issues/571)). |
+| `session-deleted` | session id, when | Deletes the session, its plan, log, readings and events on every phone; it can't come back, since nobody else edits it. |
 | `planned-workout` | id, workout id, day, created at, when the day was last set | The latest day wins. |
 | `planned-workout-deleted` | id, when | The latest write wins, a move or the delete. |
 | `body-measurement` | metric, day, value (or none, to delete), when | One per metric and day: the latest write wins, so two phones logging a weight the same day keep the later one. |

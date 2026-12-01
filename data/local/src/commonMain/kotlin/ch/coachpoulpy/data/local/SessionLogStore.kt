@@ -10,23 +10,34 @@ import ch.coachpoulpy.core.model.OccurrenceId
 import ch.coachpoulpy.core.model.PlannedSet
 import ch.coachpoulpy.core.model.Reading
 import ch.coachpoulpy.core.model.SessionCheckpoint
+import ch.coachpoulpy.core.model.SessionId
+import ch.coachpoulpy.core.model.SessionLogChange
 import ch.coachpoulpy.core.model.SessionLogEvent
 import ch.coachpoulpy.core.model.SessionLogFormat
 import ch.coachpoulpy.core.model.SessionPlan
 import ch.coachpoulpy.core.model.SessionPlanFormat
+import ch.coachpoulpy.core.model.SessionReadingsChange
 import ch.coachpoulpy.core.model.SetValues
+import ch.coachpoulpy.core.model.SyncChange
+import ch.coachpoulpy.core.model.SyncedLogEvent
+import ch.coachpoulpy.core.model.SyncedPlan
+import ch.coachpoulpy.core.model.SyncedReading
 import ch.coachpoulpy.core.model.StoredLogEvent
 import ch.coachpoulpy.core.model.Target
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 
-// A session's plan, log, checkpoint, readings and the tables derived from its log (ADR 0035).
-// CLEANUP: #573 nothing here adds to the sync outbox yet; sync carries the plan, the log and readings then.
+// A session's plan, log, checkpoint, readings and the tables derived from its log (ADR 0035). While the phone is
+// signed in, the plan goes to the outbox with the session's header, and each log entry and batch of readings as its
+// own change; the checkpoint stays on the phone.
 
 /** Keeps the plan a session follows, made when it starts. */
-fun LocalStore.saveSessionPlan(sessionId: String, plan: SessionPlan) {
+fun LocalStore.saveSessionPlan(sessionId: String, plan: SessionPlan) = db.transaction {
     val (version, content) = SessionPlanFormat.encode(plan)
     db.sessionLogQueries.insertPlan(sessionId, version.toLong(), content)
+    recordHeader(sessionId)
 }
 
 /** The plan a session keeps, or null for a session recorded before ADR 0035 that is not migrated yet. */
@@ -42,6 +53,10 @@ fun LocalStore.appendLogEvent(sessionId: String, event: SessionLogEvent) = db.tr
     db.sessionLogQueries.appendLog(sessionId, stored.kind, stored.version.toLong(), event.at.toEpochMilliseconds(), event.elapsed.inWholeMilliseconds, stored.payload)
     saveCheckpoint(sessionId, SessionCheckpoint(event.at, event.elapsed))
     rebuildSessionDone(sessionId)
+    record {
+        val seq = db.sessionLogQueries.lastLogSeq(sessionId).executeAsOne()
+        SessionLogChange(SessionId(sessionId), listOf(SyncedLogEvent(seq, stored.kind, stored.version, event.at, event.elapsed.inWholeMilliseconds, json.parseToJsonElement(stored.payload).jsonObject)))
+    }
 }
 
 /** The session's log, in the order it was written. */
@@ -57,8 +72,9 @@ fun LocalStore.checkpoint(sessionId: String): SessionCheckpoint? =
         SessionCheckpoint(Instant.fromEpochMilliseconds(it.at), it.elapsed_ms.milliseconds)
     }
 
-/** Appends a batch of readings at once. */
+/** Appends a batch of readings at once; the batch goes to the outbox as one change. */
 fun LocalStore.appendReadings(sessionId: String, readings: List<Reading>) = db.transaction {
+    if (readings.isEmpty()) return@transaction
     readings.forEach { reading ->
         val m = reading.metrics
         db.sessionLogQueries.appendReading(
@@ -76,6 +92,10 @@ fun LocalStore.appendReadings(sessionId: String, readings: List<Reading>) = db.t
             machineElapsedMs = m.machineElapsed?.inWholeMilliseconds,
             cadenceSpm = m.cadenceSpm?.toLong(),
         )
+    }
+    record {
+        val last = db.sessionLogQueries.lastReadingSeq(sessionId).executeAsOne()
+        SessionReadingsChange(SessionId(sessionId), readings.mapIndexed { i, reading -> reading.synced(last - readings.size + 1 + i) })
     }
 }
 
@@ -183,3 +203,95 @@ private fun Target.kind(): String = when (this) {
     is Target.Hold -> "hold"
     Target.Open -> "open"
 }
+
+// Sync (docs/accounts.md, Sync): what the outbox gets when the phone signs in, and what a pull brings.
+
+/** The session's log and readings as changes of at most [perChange] entries each, for the outbox filled at sign-in. */
+internal fun LocalStore.sessionLogChanges(sessionId: String, perChange: Int): List<SyncChange> {
+    val id = SessionId(sessionId)
+    val log = db.sessionLogQueries.storedLog(sessionId).executeAsList().map {
+        SyncedLogEvent(it.seq, it.kind, it.version.toInt(), Instant.fromEpochMilliseconds(it.at), it.elapsed_ms, json.parseToJsonElement(it.payload).jsonObject)
+    }
+    val readings = db.sessionLogQueries.readings(sessionId).executeAsList().map { it.synced() }
+    return log.chunked(perChange).map { SessionLogChange(id, it) } + readings.chunked(perChange).map { SessionReadingsChange(id, it) }
+}
+
+/**
+ * Keeps the plan another phone sent with a session's header. A header without one leaves the plan as it is; a plan
+ * that differs from the one kept here replaces it, and the derived tables follow.
+ */
+internal fun LocalStore.applyPulledPlan(sessionId: String, plan: SyncedPlan?) {
+    plan ?: return
+    val content = json.encodeToString(JsonObject.serializer(), plan.content)
+    val stored = db.sessionLogQueries.plan(sessionId).executeAsOneOrNull()
+    if (stored != null && stored.format_version.toInt() == plan.version && json.parseToJsonElement(stored.content) == plan.content) return
+    db.sessionLogQueries.insertPlan(sessionId, plan.version.toLong(), content)
+    rebuildSessionDone(sessionId)
+}
+
+/** Adds the log entries another phone recorded; an entry already kept at the same place is left as it is. */
+internal fun LocalStore.applyPulledLog(change: SessionLogChange) {
+    val sessionId = change.sessionId.value
+    change.events.forEach {
+        val payload = json.encodeToString(JsonObject.serializer(), it.payload)
+        db.sessionLogQueries.insertLogIfMissing(Session_log(sessionId, it.seq, it.kind, it.version.toLong(), it.at.toEpochMilliseconds(), it.elapsedMs, payload))
+    }
+    rebuildSessionDone(sessionId)
+}
+
+/** Adds the readings another phone recorded; a reading already kept at the same place is left as it is. */
+internal fun LocalStore.applyPulledReadings(change: SessionReadingsChange) {
+    val sessionId = change.sessionId.value
+    change.readings.forEach {
+        db.sessionLogQueries.insertReadingIfMissing(
+            Session_reading(
+                session_id = sessionId,
+                seq = it.seq,
+                at = it.at.toEpochMilliseconds(),
+                elapsed_ms = it.elapsedMs,
+                occurrence_id = it.occurrence,
+                speed_kmh = it.speedKmh,
+                incline_percent = it.inclinePercent,
+                distance_m = it.distanceMeters,
+                heart_rate_bpm = it.heartRateBpm?.toLong(),
+                energy_kcal = it.energyKcal?.toLong(),
+                power_watts = it.powerWatts?.toLong(),
+                elevation_gain_m = it.elevationGainMeters,
+                machine_elapsed_ms = it.machineElapsedMs,
+                cadence_spm = it.cadenceSpm?.toLong(),
+            ),
+        )
+    }
+}
+
+private fun Reading.synced(seq: Long) = SyncedReading(
+    seq = seq,
+    at = at,
+    elapsedMs = elapsed.inWholeMilliseconds,
+    occurrence = occurrence?.value,
+    speedKmh = metrics.speedKmh,
+    inclinePercent = metrics.inclinePercent,
+    distanceMeters = metrics.distanceMeters,
+    heartRateBpm = metrics.heartRateBpm,
+    energyKcal = metrics.energyKcal,
+    powerWatts = metrics.powerWatts,
+    elevationGainMeters = metrics.elevationGainMeters,
+    machineElapsedMs = metrics.machineElapsed?.inWholeMilliseconds,
+    cadenceSpm = metrics.cadenceSpm,
+)
+
+private fun Session_reading.synced() = SyncedReading(
+    seq = seq,
+    at = Instant.fromEpochMilliseconds(at),
+    elapsedMs = elapsed_ms,
+    occurrence = occurrence_id,
+    speedKmh = speed_kmh,
+    inclinePercent = incline_percent,
+    distanceMeters = distance_m,
+    heartRateBpm = heart_rate_bpm?.toInt(),
+    energyKcal = energy_kcal?.toInt(),
+    powerWatts = power_watts?.toInt(),
+    elevationGainMeters = elevation_gain_m,
+    machineElapsedMs = machine_elapsed_ms,
+    cadenceSpm = cadence_spm?.toInt(),
+)

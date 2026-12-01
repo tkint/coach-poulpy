@@ -129,7 +129,7 @@ The player and Live still run a session on the engine's compiled timeline. `Sess
 
 The history rows, the session recap, statistics, achievements, the share card and the .FIT file read only the plan, the log and the readings, never the workout or the catalog: deleting a workout changes none of them, and a set of 7 reps against 8 planned shows 7. A session recorded before ADR 0035 has no plan, so it shows only its saved figures until [#572](https://github.com/tkint/coach-poulpy/issues/572) migrates it.
 
-Until sync sends the plan, the log and the readings ([#573](https://github.com/tkint/coach-poulpy/issues/573)), the engine's phase events are written beside the log, and the account export on the server builds its .FIT files from them.
+Sync carries the plan with the session's header, each log entry and each batch of readings as it is written, and the phone that pulls them writes its derived tables from them ([Sync](./sync.md#how-each-kind-of-change-merges)). The checkpoint stays on the phone. The engine's phase events are still written and synced beside the log, and the account export on the server builds its .FIT files from them.
 
 ## Devices
 
