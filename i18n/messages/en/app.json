@@ -305,6 +305,7 @@
     "sets": "{done, number} of {planned, number} sets",
     "deleteTitle": "Delete this session?",
     "deleteBody": "It leaves your history and stats. This can’t be undone.",
+    "createWorkout": "Create a workout",
     "viewCalendar": "Calendar",
     "viewStats": "Stats",
     "activeDays": "{days, plural, one {# active day · swipe for other months} other {# active days · swipe for other months}}",

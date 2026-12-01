@@ -25,6 +25,7 @@ struct SessionRecapSheetView: View {
     let figure: BodyFigure
     let onBack: () -> Void
     let onShare: () -> Void
+    let onCreateWorkout: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
@@ -50,10 +51,12 @@ struct SessionRecapSheetView: View {
                             LucideIcon(.share2, size: 20).modifier(FloatingButtonLook())
                         }
                         .accessibilityLabel("shareSession.title")
-                        Button(action: onDelete) {
-                            LucideIcon(.trash, size: 20).modifier(FloatingButtonLook())
+                        Menu {
+                            SessionMoreMenu(canCreateWorkout: recap.canCreateWorkout, onCreateWorkout: onCreateWorkout, onDelete: onDelete)
+                        } label: {
+                            LucideIcon(.ellipsisVertical, size: 20).modifier(FloatingButtonLook())
                         }
-                        .accessibilityLabel("action.delete")
+                        .accessibilityLabel("action.more")
                     }
                 }
             },
@@ -138,4 +141,19 @@ private func recapRow(_ row: RecapRow) -> some View {
 
 private func L(_ key: String, _ args: CVarArg...) -> String {
     String(format: NSLocalizedString(key, comment: ""), locale: Locale.current, arguments: args)
+}
+
+/// The session's More options: Create a workout when the session can give one (#224), then Delete.
+struct SessionMoreMenu: View {
+    let canCreateWorkout: Bool
+    let onCreateWorkout: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        if canCreateWorkout {
+            Button(action: onCreateWorkout) { Label("history.createWorkout", lucide: .plus) }
+            Divider()
+        }
+        Button(role: .destructive, action: onDelete) { Label("action.delete", lucide: .trash) }
+    }
 }

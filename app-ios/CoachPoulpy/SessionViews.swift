@@ -49,6 +49,7 @@ struct SessionDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var deleting = false
     @State private var sharing = false
+    @State private var creating = false
     @State private var saving: FitDocument?
     @State private var recap: SessionRecap?
     private let figure: BodyFigure
@@ -74,7 +75,7 @@ struct SessionDetailView: View {
             if let recap, mapped {
                 SessionRecapSheetView(
                     recap: recap, dateLine: dateLine(recap), figure: figure,
-                    onBack: { dismiss() }, onShare: { sharing = true }, onDelete: { deleting = true }
+                    onBack: { dismiss() }, onShare: { sharing = true }, onCreateWorkout: { creating = true }, onDelete: { deleting = true }
                 )
             } else if let recap {
                 SessionRecapView(recap: recap, dateLine: dateLine(recap))
@@ -84,7 +85,7 @@ struct SessionDetailView: View {
         }
         .onAppear { recap = graph.sessionRecap(sessionId: session.id, languageCode: Language.code) }
         .navigationBarTitleDisplayMode(.inline)
-        // The body map goes under the bar: the sheet carries its own back, share and delete buttons.
+        // The body map goes under the bar: the sheet carries its own back, share and More options buttons.
         .navigationBarBackButtonHidden(mapped)
         .toolbar(mapped ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
@@ -93,11 +94,14 @@ struct SessionDetailView: View {
             } label: {
                 Label("shareSession.title", lucide: .share2)
             }
-            Button(role: .destructive) {
-                deleting = true
+            Menu {
+                SessionMoreMenu(canCreateWorkout: recap?.canCreateWorkout == true, onCreateWorkout: { creating = true }, onDelete: { deleting = true })
             } label: {
-                Label("action.delete", lucide: .trash)
+                Label("action.more", lucide: .ellipsisVertical)
             }
+        }
+        .fullScreenCover(isPresented: $creating) {
+            BuilderView(graph: graph, workoutId: nil, fromSession: session.id)
         }
         .sheet(isPresented: $sharing) {
             if #available(iOS 16.4, *) {

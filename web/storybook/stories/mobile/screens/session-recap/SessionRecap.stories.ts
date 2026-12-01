@@ -58,14 +58,14 @@ export const SessionRecapFree: Story = {
 /** Session recap · free walk or run, with a More options button in place of Delete. */
 export const SessionRecapFreeCreate: Story = {
   name: "Free walk, more options",
-  tags: ['!autodocs', 'draft'],
+  tags: ['!autodocs', 'agreed'],
   ...screen(screenSessionRecapFreeCreate),
   parameters: { mockup: { issue: 224 } },
 }
 /** Session recap · free walk or run, the More options menu. */
 export const SessionRecapFreeMenu: Story = {
   name: "Free walk, menu",
-  tags: ['!autodocs', 'draft'],
+  tags: ['!autodocs', 'agreed'],
   ...screen(screenSessionRecapFreeMenu),
   parameters: { mockup: { issue: 224 } },
 }

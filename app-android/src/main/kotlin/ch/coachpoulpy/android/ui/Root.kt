@@ -31,7 +31,7 @@ private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
 
 /**
  * The screen shown over the tabs, as a string so it survives rotation:
- * "import" (a workout file opened from another app), "builder:<id>", "builder-new:<format>" (new, in that format), "builder-add:<format>:<slug>" (new, holding that exercise), "builder-copy:<id>" (an unsaved copy), "player:<id>", "resume", "workout:<id>", "exercise:<slug>", "session:<id>",
+ * "import" (a workout file opened from another app), "builder:<id>", "builder-new:<format>" (new, in that format), "builder-add:<format>:<slug>" (new, holding that exercise), "builder-copy:<id>" (an unsaved copy), "builder-session:<id>" (an unsaved workout of what a session did), "player:<id>", "resume", "workout:<id>", "exercise:<slug>", "session:<id>",
  * "live" (recording a walk or run, from Record on Home), "device-add", "device-sources", "device:<key>", or "account:<step>" (see [AccountFlow]).
  */
 private typealias Route = String
@@ -251,6 +251,7 @@ fun CoachPoulpyRoot(
                     BuilderScreen(graph, language, workoutId = null, newFormat = WorkoutFormat.valueOf(format), firstExercise = slug, onClose = close)
                 }
                 "builder-copy" -> BuilderScreen(graph, language, workoutId = null, copyOf = arg, onClose = close)
+                "builder-session" -> BuilderScreen(graph, language, workoutId = null, fromSession = arg, onClose = close)
                 "player" -> PlayerScreen(graph, language, workoutId = arg, onClose = close)
                 "workout" -> WorkoutPageScreen(
                     graph, language, workoutId = arg,
@@ -274,7 +275,14 @@ fun CoachPoulpyRoot(
                         onAddToWorkout = { choosingFormatFor = it },
                     )
                 }
-                "session" -> SessionDetailScreen(graph, language, sessionId = arg, onBack = close)
+                "session" -> SessionDetailScreen(
+                    graph, language, sessionId = arg,
+                    onBack = close,
+                    onCreateWorkout = {
+                        back = current
+                        route = "builder-session:$arg"
+                    },
+                )
                 "account" -> AccountFlow(
                     arg,
                     onStep = {

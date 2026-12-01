@@ -2,6 +2,7 @@ package ch.coachpoulpy.android.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -14,11 +15,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +60,7 @@ internal fun SessionRecapContent(recap: SessionRecap, dateLine: String, modifier
 
 /** The muscles worked on a body map, and over it the sheet you drag up for the session's figures and exercises. */
 @Composable
-internal fun SessionRecapSheet(recap: SessionRecap, dateLine: String, figure: BodyFigure, onBack: () -> Unit, onShare: () -> Unit, onDelete: () -> Unit) {
+internal fun SessionRecapSheet(recap: SessionRecap, dateLine: String, figure: BodyFigure, onBack: () -> Unit, onShare: () -> Unit, onCreateWorkout: () -> Unit, onDelete: () -> Unit) {
     DetailSheet(
         showBackgroundLabel = stringResource(R.string.workout_showMap),
         showDetailsLabel = stringResource(R.string.workout_showExercises),
@@ -72,14 +79,36 @@ internal fun SessionRecapSheet(recap: SessionRecap, dateLine: String, figure: Bo
                     FloatingButton(onClick = onShare) {
                         Icon(Lucide.Share2, contentDescription = stringResource(R.string.shareSession_title))
                     }
-                    FloatingButton(onClick = onDelete) {
-                        Icon(Lucide.Trash, contentDescription = stringResource(R.string.action_delete))
+                    SessionMoreMenu(canCreateWorkout = recap.canCreateWorkout, onCreateWorkout = onCreateWorkout, onDelete = onDelete) { open ->
+                        FloatingButton(onClick = open) {
+                            Icon(Lucide.EllipsisVertical, contentDescription = stringResource(R.string.action_more))
+                        }
                     }
                 }
             }
         },
     ) {
         RecapDetails(recap, dateLine)
+    }
+}
+
+/** The session's More options: Create a workout when the session can give one (#224), then Delete. */
+@Composable
+internal fun SessionMoreMenu(canCreateWorkout: Boolean, onCreateWorkout: () -> Unit, onDelete: () -> Unit, button: @Composable (open: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        button { open = true }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            if (canCreateWorkout) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.history_createWorkout)) },
+                    leadingIcon = { Icon(Lucide.Plus, contentDescription = null) },
+                    onClick = { open = false; onCreateWorkout() },
+                )
+                HorizontalDivider()
+            }
+            DeleteMenuItem(onClick = { open = false; onDelete() })
+        }
     }
 }
 
