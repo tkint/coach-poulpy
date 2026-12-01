@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,7 +57,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -142,11 +140,8 @@ fun LiveScreen(
             Text(stringResource(R.string.tab_live), style = tabTitleStyle(), modifier = Modifier.weight(1f))
             ConnectedChip(state.connectedCount, onManageDevices)
         }
-        if (state.connection == LiveConnection.EMPTY && state.recording == null) {
-            NothingConnected(onManageDevices, Modifier.weight(1f))
-            return@Column
-        }
-        // Added devices still connecting: the view shows read-only, with Poulpy where the controls go.
+        // No device found or connecting: the view shows read-only, with a card where the controls go.
+        val nothingConnected = state.connection == LiveConnection.EMPTY && state.recording == null
         val connecting = state.connection == LiveConnection.CONNECTING && state.recording == null
         // The numbers and the steps scroll; the finish question and the recorder stay whole at the bottom.
         Column(
@@ -160,7 +155,11 @@ fun LiveScreen(
             state.recording?.let { if (it.steps.isNotEmpty() || it.restSeconds != null) SessionSteps(it, state.units) }
         }
         state.finishPrompt?.let { FinishCard(it, model) }
-        if (connecting) Connecting(state.connecting) else Recorder(state, model)
+        when {
+            nothingConnected -> NothingConnected(onManageDevices)
+            connecting -> Connecting(state.connecting)
+            else -> Recorder(state, model)
+        }
     }
     state.summary?.let { SummaryDialog(it, state.units, onDismiss = model::clearSummary) }
 }
@@ -187,17 +186,22 @@ private fun ConnectedChip(count: Int, onClick: () -> Unit) {
 }
 
 @Composable
-private fun NothingConnected(onManageDevices: () -> Unit, modifier: Modifier) {
-    Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(PoulpyRadius.lg), color = MaterialTheme.colorScheme.primaryContainer) {
+private fun NothingConnected(onManageDevices: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(PoulpyRadius.lg),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Column(
-            Modifier.padding(24.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Image(painterResource(R.drawable.poulpy_pose_standing_tall), contentDescription = null, modifier = Modifier.size(140.dp))
-            Text(stringResource(R.string.live_emptyTitle), style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
-            Text(stringResource(R.string.live_emptyBody), textAlign = TextAlign.Center)
-            PoulpyButton(onClick = onManageDevices, size = PoulpyButtonSize.Lg, modifier = Modifier.padding(top = 8.dp)) {
+            // The error takes the loader's place: crimson with an icon.
+            Icon(Lucide.CircleExclamationPoint, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
+            Text(stringResource(R.string.live_emptyTitle), fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.live_emptyBody), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            PoulpyButton(onClick = onManageDevices, size = PoulpyButtonSize.Lg) {
                 Text(stringResource(R.string.live_manageDevices))
             }
         }
