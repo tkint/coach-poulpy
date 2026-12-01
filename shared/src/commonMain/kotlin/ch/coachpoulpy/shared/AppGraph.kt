@@ -93,7 +93,7 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
 
     /** The .FIT file of a finished session, to import into Garmin Connect or upload to Strava; null when it never started. */
     fun sessionFitFile(sessionId: String): SessionFitFile? =
-        SessionFitExport(compiler, catalog).file(store, sessionId, TimeZone.currentSystemDefault())
+        SessionFitExport.file(store, sessionId, TimeZone.currentSystemDefault())
 
     private var profileModel: ProfileModel? = null
 

@@ -68,7 +68,7 @@ fun apiRoutes(
     newPasswordRoute(passwordResets),
     meRoute(database),
     deleteMeRoute(accountDeletion),
-    exportRoute(AccountExport(sync, ServerCatalog(database)::published)),
+    exportRoute(AccountExport(sync)),
     changePasswordRoute(passwordResets),
     devicesRoute(signIns),
     signOutDeviceRoute(signIns),
