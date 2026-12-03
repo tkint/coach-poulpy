@@ -1071,6 +1071,7 @@ Every screen mockup is a story in the [component workshop](?path=/docs/design-sy
 
 - Build from an agreed mockup. If a screen has none, agree one through a PR before building it.
 - Each state of a screen is a story, in light and dark from the workshop&#39;s theme toolbar. A new screen or redesign is tagged `draft`; a PR that changes the tag to `agreed` is its approval, and nothing is built from a draft.
+- A screen with sheets, dialogs, menus or states is one page: its overlays and states are switched inside it, and each is a story that starts there ([ADR 0036](https://tkint.github.io/coach-poulpy/docs/adr/0036-a-screen-with-overlays-and-states-is-one-page)). See Mobile &gt; Screens &gt; Home &gt; Sessions &gt; Session recap, one page.
 - CI runs every story as a test, with the accessibility check.
 
 The mockup is the design reference; this page defines the shared rules and components used to build it.
