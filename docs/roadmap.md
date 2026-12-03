@@ -15,7 +15,7 @@ A GitHub release with the Android APK, plus the server deployed on Infomaniak, i
 
 ## Where we are
 
-The latest release is **v0.10.0**. The next one, 0.11, is complete on `main` and waits to be tagged.
+The latest release is **v0.11.1**. The next one, 0.12, is tagged once its milestone is done.
 
 ## What already ships
 
@@ -31,7 +31,7 @@ Each release is a milestone. The last column says what must happen first.
 
 | Release | Theme | Issues | Before it can start |
 | --- | --- | --- | --- |
-| 0.11 | Home, Library, You | The three-tab bar, the diary Home with its Record sheet, the You page with Profile and Settings, Achievements ([#523](https://github.com/tkint/coach-poulpy/issues/523)), the discreet empty states, the Home date picker | Nothing: it is built. Tag it after a check on a phone |
+| 0.11 | Home, Library, You | The three-tab bar, the diary Home with its Record sheet, the You page with Profile and Settings, Achievements ([#523](https://github.com/tkint/coach-poulpy/issues/523)), the discreet empty states, the Home date picker | Nothing: released as v0.11 |
 | 0.12 | Find and reuse | [#511](https://github.com/tkint/coach-poulpy/issues/511) search and filters on the diary (built), [#37](https://github.com/tkint/coach-poulpy/issues/37) swap an exercise for any other in the builder, [#224](https://github.com/tkint/coach-poulpy/issues/224) a workout from any recorded session | #511 and #37 are ready. #224 has its four decisions (the defaults) and a draft mockup to agree |
 | 0.13 | Training plans | [#17](https://github.com/tkint/coach-poulpy/issues/17) follow a plan | A mockup, and the issue split into tickets after a grilling |
 | 0.14 | Beyond the app | [#23](https://github.com/tkint/coach-poulpy/issues/23) Apple Health and Health Connect, [#14](https://github.com/tkint/coach-poulpy/issues/14) choose what a device measures from its page | #23 needs a real phone on both platforms. #14 needs a new design, since the switch was dropped |
