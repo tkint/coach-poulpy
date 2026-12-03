@@ -1285,3 +1285,6 @@
 .cp-screen .error-actions { display: flex; flex-wrap: wrap; gap: var(--cp-space-sm); margin-top: var(--cp-space-sm); }
 .cp-screen .error-actions .pill-button { height: 40px; padding: 0 var(--cp-space-lg); border-radius: var(--cp-radius-pill); border: 1.5px solid var(--cp-outline); background: var(--cp-surface); color: var(--cp-primary); font-weight: 800; font-size: 14px; }
 .cp-screen .source-setting { width: 100%; display: flex; align-items: center; gap: var(--cp-space-md); min-height: 52px; margin-top: var(--cp-space-xs); padding: var(--cp-space-sm) var(--cp-space-sm); border-top: 1px solid var(--cp-outline); text-align: start; }
+.cp-screen .source-head--link { width: 100%; gap: var(--cp-space-sm); text-align: start; }
+.cp-screen .source-head--link > strong { flex: 1; }
+.cp-screen .source-head--link > svg { color: var(--cp-on-surface-variant); }

@@ -1,0 +1,23 @@
+<main class="phone">
+  <MobileTopBar title="Steps" leading="back" back-label="Back to live data" />
+  <p class="app-bar-sub">Measured, synced or calculated</p>
+  <div class="settings-body" style="padding-top: var(--cp-space-md);">
+    <div class="source-card" data-component="source-card">
+      <div class="source-head"><strong>Source</strong><span class="live-tag">live</span></div>
+      <div role="radiogroup" aria-label="Steps source">
+        <button type="button" role="radio" aria-checked="true" class="source-row"><span class="radio" aria-hidden="true"></span><span class="source-text"><strong>Automatic</strong><small>Phone pedometer</small></span><span class="source-value">4 802</span></button>
+        <button type="button" role="radio" aria-checked="false" class="source-row"><span class="radio" aria-hidden="true"></span><span class="source-text"><strong>Phone pedometer</strong><small>Measured · live · only while you carry the phone</small></span><span class="source-value">4 802</span></button>
+        <button type="button" role="radio" aria-checked="false" class="source-row"><span class="radio" aria-hidden="true"></span><span class="source-text"><strong>Estimate from cadence</strong><small>Calculated · live · from the foot pod</small></span><span class="source-value">≈ 4 790</span></button>
+        <button type="button" role="radio" aria-checked="false" class="source-row"><span class="radio" aria-hidden="true"></span><span class="source-text"><strong>Fitbit Air</strong><small>Measured · synced 4 min ago</small></span><span class="source-value">4 812</span></button>
+      </div>
+    </div>
+    <div class="source-card" data-component="compare-card">
+      <div class="source-head"><strong>Since the start</strong><span class="live-tag">live</span></div>
+      <svg viewBox="0 0 330 130" class="compare-chart" role="img" aria-label="Steps counted since the start of the session by the phone, the estimate and the Fitbit Air: the three lines stay within 25 steps."><line x1="30" x2="330" y1="24" y2="24" class="grid" /><text x="0" y="28">5 000</text><line x1="30" x2="330" y1="64" y2="64" class="grid" /><text x="0" y="68">2 500</text><line x1="30" x2="330" y1="104" y2="104" class="grid" /><text x="0" y="108">0</text><polyline class="line line--third" points="30,104 330,26" /><polyline class="line line--second" points="30,104 330,27" /><polyline class="line line--chosen" points="30,104 330,28" /></svg>
+      <div class="chart-key"><span class="key--chosen"><i></i>Phone pedometer</span><span><i></i>Fitbit Air</span><span class="key--third"><i></i>Estimate</span></div>
+      <div class="source-foot"><span>Estimate against the Air</span><strong>−22 · 0.5 %</strong></div>
+    </div>
+    <span class="label label-row">Estimate</span>
+    <button type="button" class="device-row" data-component="device-row"><span class="device-text"><strong style="font-size: 15px; line-height: 20px;">Stride length</strong><small>From your height · tap to calibrate</small></span><span class="measure-value">0.82 m</span><span class="chevron-right"><MobileIcon name="chevron-right" :size="22" /></span></button>
+  </div>
+</main>
