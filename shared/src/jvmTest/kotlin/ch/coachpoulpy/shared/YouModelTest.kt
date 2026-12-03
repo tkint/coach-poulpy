@@ -75,8 +75,9 @@ class YouModelTest {
     fun blocksComeBackInTheSavedOrderWithWhatWasSwitchedOff() {
         val saved = StatBlocks.write(listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true)))
         assertEquals("records:0,sessions:1", saved)
+        // The blocks missing from the saved text come last, shown.
         assertEquals(
-            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true)),
+            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.WEEKLY_GRAPHS, true)),
             StatBlocks.parse(saved),
         )
     }
