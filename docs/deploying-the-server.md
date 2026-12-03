@@ -18,42 +18,41 @@ The server must run as **one container**. It keeps the phones waiting for a conf
 ```mermaid
 flowchart TD
     internet(("Internet"))
-    subgraph edgeproject["Shared Caddy Compose project"]
-        caddy["Caddy container<br/>publishes ports 80 / 443"]
-    end
-    subgraph serverproject["Coach Poulpy Compose project"]
-        server["API server container<br/>http4k · port 8080"]
-        postgres[("Postgres container<br/>postgres:5432")]
-        alloy["Grafana Alloy container<br/>optional log shipping"]
-    end
-    subgraph webproject["Web app Compose project"]
-        web["Static web container<br/>Vue · port 8080"]
-    end
-    edge["External edge network"]
-    internal["Private internal network"]
-    caddyData[("caddy-data volume<br/>TLS certificates")]
-    caddyConfig[("caddy-config volume<br/>autosaved routes")]
-    postgresData[("postgres-data volume<br/>database files")]
-    alloyData[("alloy-data volume<br/>log positions")]
+    caddy["Caddy<br/>ports 80 / 443, HTTPS"]
+    server["API server<br/>api.coach-poulpy.com"]
+    web["Static web app<br/>app.coach-poulpy.com"]
+    postgres[("Postgres<br/>private network only")]
+
+    internet --> caddy
+    caddy -->|edge network| server
+    caddy -->|edge network| web
+    server -->|internal network| postgres
+```
+
+Each box is a container; Caddy, the server with Postgres, and the web app are three separate Compose projects. The edge network is shared with Caddy, and the internal network is private to the server's project.
+
+Logs and email leave the machine through two more links. The log shipper is optional; the server always sends email through an SMTP provider.
+
+```mermaid
+flowchart LR
+    alloy["Grafana Alloy<br/>optional"]
+    server["API server"]
+    postgres[("Postgres")]
     loki["Grafana Cloud Loki"]
     smtp["SMTP provider"]
 
-    internet -->|HTTP / HTTPS| caddy
-    caddy -->|api.coach-poulpy.com via edge| server
-    caddy -->|app.coach-poulpy.com via edge| web
-    caddy -. attaches to .-> edge
-    caddy -. persists .-> caddyData
-    caddy -. persists .-> caddyConfig
-    server -. attaches to .-> edge
-    web -. attaches to .-> edge
-    server -. attaches to .-> internal
-    postgres -. attaches to .-> internal
-    server -->|Postgres protocol| postgres
-    alloy -. attaches to .-> internal
-    alloy -. reads Docker logs .-> server
-    alloy -. reads Docker logs .-> postgres
-    alloy -. pushes logs when enabled .-> loki
+    alloy -->|reads Docker logs| server
+    alloy -->|reads Docker logs| postgres
+    alloy -->|pushes logs| loki
+    server -->|emails| smtp
 ```
+
+| Volume | Holds |
+| --- | --- |
+| `caddy-data` | TLS certificates |
+| `caddy-config` | Routes Caddy autosaved |
+| `postgres-data` | The database files |
+| `alloy-data` | Where log shipping stopped reading |
 
 </details>
 
