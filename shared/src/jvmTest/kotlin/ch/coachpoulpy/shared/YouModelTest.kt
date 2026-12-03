@@ -166,4 +166,18 @@ class YouModelTest {
         val bars = PeriodBars.of(listOf(row("later", "2026-10-25")), StatsPeriod.DAYS_7, now, zone)
         assertEquals(0, bars.bars.sumOf { it.activeMinutes })
     }
+
+    @Test
+    fun theShortestSessionStillCountsAsAMinute() {
+        val seconds = row("blink", "2026-10-24", minutes = 0).copy(activeSeconds = 4)
+        assertEquals(1, PeriodStats.of(listOf(seconds), StatsPeriod.DAYS_7, now, zone).activeMinutes)
+        val bar = PeriodBars.of(listOf(seconds), StatsPeriod.DAYS_7, now, zone).bars.last()
+        assertEquals(1, bar.sessions)
+        assertEquals(1, bar.activeMinutes)
+    }
+
+    @Test
+    fun noActivityIsZeroMinutes() {
+        assertEquals(0, PeriodBars.of(emptyList(), StatsPeriod.DAYS_7, now, zone).bars.last().activeMinutes)
+    }
 }

@@ -57,7 +57,7 @@ internal fun WeeklyGraphsCard(bars: PeriodBars, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
     val units = LocalUnitSystem.current
-    if (bars.bars.all { it.activeMinutes == 0 && it.distanceMeters == 0.0 }) {
+    if (bars.bars.all { it.sessions == 0 }) {
         WeeklyGraphsEmpty(modifier)
         return
     }

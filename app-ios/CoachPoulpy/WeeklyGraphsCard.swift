@@ -18,7 +18,7 @@ struct WeeklyGraphsCard: View {
 
     var body: some View {
         let items = bars.bars
-        if items.allSatisfy({ $0.activeMinutes == 0 && $0.distanceMeters == 0 }) {
+        if items.allSatisfy({ $0.sessions == 0 }) {
             EmptyState(title: Text("you.graphsEmptyTitle"), message: Text("you.graphsEmptyBody"), image: "PoulpyMoodHappy")
         } else {
             card(items)

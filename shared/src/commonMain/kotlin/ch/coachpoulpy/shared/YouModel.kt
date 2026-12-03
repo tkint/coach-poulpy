@@ -69,7 +69,7 @@ data class PeriodStats(
             val longest = inPeriod.filter { (it.distanceMeters ?: 0.0) > 0 }.maxByOrNull { it.distanceMeters!! }
             return PeriodStats(
                 sessions = inPeriod.size,
-                activeMinutes = (inPeriod.sumOf { it.activeSeconds } / 60).toInt(),
+                activeMinutes = minutesOf(inPeriod.sumOf { it.activeSeconds }),
                 distanceMeters = inPeriod.sumOf { it.distanceMeters ?: 0.0 },
                 longestRunMeters = longest?.distanceMeters,
                 longestRunMillis = longest?.startedAtMillis,
@@ -81,8 +81,16 @@ data class PeriodStats(
 /** What one bar of the Weekly graphs covers. */
 enum class BarUnit { DAY, WEEK, MONTH, YEAR }
 
+/**
+ * Minutes for [seconds] of activity: rounded to the nearest minute, but never 0 when there was any activity, so the
+ * shortest session still counts.
+ */
+internal fun minutesOf(seconds: Long): Int = if (seconds <= 0) 0 else maxOf(1L, (seconds + 30) / 60).toInt()
+
 /** One bar: the sessions that started in the day, week (Monday first), month or year that begins at [startMillis], local time. */
-data class ChartBar(val startMillis: Long, val activeMinutes: Int, val distanceMeters: Double)
+data class ChartBar(val startMillis: Long, val sessions: Int, val activeSeconds: Long, val distanceMeters: Double) {
+    val activeMinutes: Int get() = minutesOf(activeSeconds)
+}
 
 /**
  * The bars of the Weekly graphs, oldest first; the last one is the current day, week, month or year.
@@ -114,7 +122,8 @@ data class PeriodBars(val unit: BarUnit, val bars: List<ChartBar>) {
                 val inBar = days.filter { (day, _) -> startOf(unit, day) == startOf(unit, start) && (unit != BarUnit.DAY || day == start) }.map { it.second }
                 ChartBar(
                     startMillis = start.atStartOfDayIn(zone).toEpochMilliseconds(),
-                    activeMinutes = (inBar.sumOf { it.activeSeconds } / 60).toInt(),
+                    sessions = inBar.size,
+                    activeSeconds = inBar.sumOf { it.activeSeconds },
                     distanceMeters = inBar.sumOf { it.distanceMeters ?: 0.0 },
                 )
             }
