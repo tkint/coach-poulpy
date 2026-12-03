@@ -176,20 +176,13 @@ When the access cookie expires or the API answers 401, the browser calls `POST /
 
 </details>
 
-## Routes
+## Who can call what
 
-Each route's request, answers and errors are in the OpenAPI document. This is the map.
+The OpenAPI document lists every route with its request, answers and errors. In short:
 
-| Area | Routes | Who |
-| --- | --- | --- |
-| Health | `GET /health` (outside `/api/v1`, for Docker), `GET /api/v1/status` (up or down, nothing else) | Anyone |
-| Catalog | `GET /api/v1/catalog/exercises?after=<cursor>`, the exercises published since the phone's last update ([ADR 0030](./adr/0030-the-catalog-changes-by-exercise-revision-not-by-catalog-version.md)) | Anyone |
-| Accounts | `POST /api/v1/accounts`, `…/accounts/confirm`, `…/accounts/confirmation-status`, `…/accounts/confirmation-events`, `…/password-resets`, `…/password-resets/confirm` | Anyone |
-| Sign-in | `POST /oauth/token`, `POST /oauth/revoke` ([RFC 7009](https://www.rfc-editor.org/rfc/rfc7009)), `POST`/`DELETE /api/v1/web/session`, `POST …/web/session/refresh` | Anyone, or the website cookie |
-| Me | `GET /api/v1/me`, `DELETE /api/v1/me` (needs the password, first-party apps only) | Signed in |
-| Sync | `GET /api/v1/sync/pull`, `POST /api/v1/sync/push` ([Sync](./sync.md)) | Signed in, `sync` |
-| Workouts | `GET /api/v1/workouts`, `GET /api/v1/workouts/{id}`, read-only for the website | Signed in, `workouts:read` |
-| Admin | under `/api/v1/admin/` ([Admin internals](./admin-internals.md)) | An admin on the website |
+- **Anyone:** health and status, the catalog's exercises ([ADR 0030](./adr/0030-the-catalog-changes-by-exercise-revision-not-by-catalog-version.md)), sign-up and password reset, and sign-in (`/oauth/token`, `/oauth/revoke` per [RFC 7009](https://www.rfc-editor.org/rfc/rfc7009), and the website session).
+- **Signed in:** `/api/v1/me`, [sync](./sync.md) (scope `sync`) and the workouts the website reads (scope `workouts:read`). Deleting an account needs the password and a first-party app.
+- **An admin on the website:** everything under `/api/v1/admin/` ([Admin internals](./admin-internals.md)).
 
 ## Extras: the `include` parameter
 
