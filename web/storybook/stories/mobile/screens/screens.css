@@ -518,9 +518,9 @@
 
 /* ---------- Sheets and dialogs ---------- */
 
-.cp-screen .scrim { position: absolute; inset: 0; background: color-mix(in srgb, var(--cp-poulpy-ink) 45%, transparent); }
+.cp-screen .scrim { position: absolute; inset: 0; z-index: 3; background: color-mix(in srgb, var(--cp-poulpy-ink) 45%, transparent); }
 .cp-screen .base-screen { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-/* CLEANUP: stopgap so a sheet or dialog mockup can reuse its base screen in a frame; replace with the pattern chosen in #353. */
+/* CLEANUP: stopgap so a sheet or dialog mockup can reuse its base screen in a frame; remove once every overlay is migrated into its base screen's page (ADR 0036, #353). */
 /* A screen shown behind a sheet or dialog: the frame is the sheet mockup's own. */
 .cp-screen--embedded,
 .cp-screen--embedded { height: 100%; }
@@ -528,6 +528,7 @@
 .cp-screen--embedded .phone { width: 100%; height: 100%; border-radius: 0; box-shadow: none; }
 .cp-screen .sheet {
   position: absolute;
+  z-index: 4;
   left: 0;
   right: 0;
   bottom: 0;
@@ -859,7 +860,7 @@
 .cp-screen .chart--km .bars i { background: var(--cp-outline); }
 .cp-screen .chart--km .bars .now i { background: var(--cp-on-primary-container); }
 .cp-screen .week-names { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--cp-on-surface-variant); text-align: center; font-variant-numeric: tabular-nums; }
-.cp-screen .dialog { position: absolute; left: 0; right: 0; bottom: 0; padding: var(--cp-space-lg); }
+.cp-screen .dialog { position: absolute; left: 0; right: 0; bottom: 0; z-index: 4; padding: var(--cp-space-lg); }
 .cp-screen .dialog > div { border-radius: var(--cp-radius-lg); background: var(--cp-surface); padding: var(--cp-space-lg); display: flex; flex-direction: column; gap: var(--cp-space-sm); }
 .cp-screen .dialog h2 { font: var(--cp-type-headline); text-align: center; }
 .cp-screen .dialog p { text-align: center; color: var(--cp-on-surface-variant); }
