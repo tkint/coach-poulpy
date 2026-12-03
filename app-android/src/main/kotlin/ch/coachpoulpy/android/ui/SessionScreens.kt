@@ -91,7 +91,6 @@ import ch.coachpoulpy.shared.CalendarMonth
 import ch.coachpoulpy.shared.DaySection
 import ch.coachpoulpy.shared.HistoryModel
 import ch.coachpoulpy.shared.HistoryState
-import ch.coachpoulpy.shared.PeriodUi
 import ch.coachpoulpy.shared.SessionKind
 import ch.coachpoulpy.shared.SessionRow
 import ch.coachpoulpy.shared.Units
