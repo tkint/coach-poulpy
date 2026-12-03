@@ -10,6 +10,9 @@ import screenWGYear from './you-weekly-graphs-year.html?raw'
 import screenWGAllTime from './you-weekly-graphs-all-time.html?raw'
 import screenWGEmpty from './you-weekly-graphs-empty.html?raw'
 import screenWGOneChart from './you-weekly-graphs-one-chart.html?raw'
+import screenWGSteps from './you-weekly-graphs-steps.html?raw'
+import screenWGMore from './you-weekly-graphs-more.html?raw'
+import screenWGSpeed from './you-weekly-graphs-speed.html?raw'
 import screenYouEditStatistics from './you-edit-statistics.html?raw'
 
 // You is one scrolling page: the profile card with its badge, then Statistics. The cog opens Settings.
@@ -69,6 +72,27 @@ export const YouWeeklyGraphsOneChart: Story = {
   name: 'Weekly graphs, One chart, metric switch',
   tags: ['!autodocs', 'draft'],
   ...screen(screenWGOneChart),
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, option: steps per week and per active day, counted from treadmill cadence. Draft for #552. */
+export const YouWeeklyGraphsSteps: Story = {
+  name: 'Weekly graphs, Steps',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWGSteps),
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, option: sessions per week, weight lifted per week and time of day. Draft for #552. */
+export const YouWeeklyGraphsMore: Story = {
+  name: 'Weekly graphs, More charts',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWGMore),
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, option: a line chart of average treadmill speed per week. Draft for #552. */
+export const YouWeeklyGraphsSpeed: Story = {
+  name: 'Weekly graphs, Average speed',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWGSpeed),
   parameters: { mockup: { issue: 552 } },
 }
 /** Edit statistics · with the Weekly graphs block, after Sessions and time. Draft for #552. */
