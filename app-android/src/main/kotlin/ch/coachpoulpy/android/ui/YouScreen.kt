@@ -190,25 +190,40 @@ private val StatsPeriod.label: Int
         StatsPeriod.ALL_TIME -> R.string.you_periodAll
     }
 
-/** The cards of the blocks that show, in the person's order, two to a row. */
+/** The blocks that show, in the person's order: cards two to a row, the Weekly graphs full width between them. */
 @Composable
 private fun StatCards(state: YouState) {
     val units = LocalUnitSystem.current
     val language = Locale.getDefault().language
-    val cards = state.blocks.filter { it.shown }.flatMap { choice ->
+    val sections = mutableListOf<@Composable () -> Unit>()
+    var cards = mutableListOf<@Composable (Modifier) -> Unit>()
+    fun flushCards() {
+        cards.chunked(2).forEach { row ->
+            sections.add {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PoulpySpace.md)) {
+                    row.forEach { card -> card(Modifier.weight(1f)) }
+                    if (row.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+        cards = mutableListOf()
+    }
+    state.blocks.filter { it.shown }.forEach { choice ->
         when (choice.block) {
-            StatBlock.SESSIONS_AND_TIME -> listOf<@Composable (Modifier) -> Unit>(
-                { modifier ->
-                    val stats = state.stats
-                    val line = listOfNotNull(
-                        stringResource(R.string.history_minutes, stats.activeMinutes),
-                        stats.distanceMeters.takeIf { it > 0 }?.let { distance(it, 1) },
-                    ).joinToString(" · ")
-                    StatCard(stringResource(R.string.you_sessions), "${stats.sessions}", line, highlighted = true, modifier = modifier)
-                },
-            )
-            StatBlock.RECORDS_AND_WEIGHT -> listOf<@Composable (Modifier) -> Unit>(
-                { modifier ->
+            StatBlock.SESSIONS_AND_TIME -> cards.add { modifier ->
+                val stats = state.stats
+                val line = listOfNotNull(
+                    stringResource(R.string.history_minutes, stats.activeMinutes),
+                    stats.distanceMeters.takeIf { it > 0 }?.let { distance(it, 1) },
+                ).joinToString(" · ")
+                StatCard(stringResource(R.string.you_sessions), "${stats.sessions}", line, highlighted = true, modifier = modifier)
+            }
+            StatBlock.WEEKLY_GRAPHS -> {
+                flushCards()
+                sections.add { WeeklyGraphsCard(state.bars) }
+            }
+            StatBlock.RECORDS_AND_WEIGHT -> {
+                cards.add { modifier ->
                     val weight = state.weight
                     StatCard(
                         stringResource(R.string.body_weight),
@@ -221,32 +236,28 @@ private fun StatCards(state: YouState) {
                         },
                         highlighted = false, labelPrimary = true, muted = true, modifier = modifier,
                     )
-                },
-                { modifier ->
+                }
+                cards.add { modifier ->
                     StatCard(
                         stringResource(R.string.history_longestRun),
                         state.stats.longestRunMeters?.let { distance(it, 1) } ?: "–",
                         state.stats.longestRunMillis?.let { shortDayMonth(it) }.orEmpty(),
                         highlighted = false, modifier = modifier,
                     )
-                },
-                { modifier ->
+                }
+                cards.add { modifier ->
                     StatCard(
                         stringResource(R.string.history_fullOctopus),
                         "×${state.fullOctopuses}",
                         stringResource(R.string.history_tentaclesLit, state.tentaclesLit),
                         highlighted = false, modifier = modifier,
                     )
-                },
-            )
+                }
+            }
         }
     }
-    cards.chunked(2).forEach { row ->
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PoulpySpace.md)) {
-            row.forEach { card -> card(Modifier.weight(1f)) }
-            if (row.size == 1) Spacer(Modifier.weight(1f))
-        }
-    }
+    flushCards()
+    sections.forEach { it() }
 }
 
 @Composable

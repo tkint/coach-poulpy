@@ -95,7 +95,6 @@ import ch.coachpoulpy.shared.PeriodUi
 import ch.coachpoulpy.shared.SessionKind
 import ch.coachpoulpy.shared.SessionRow
 import ch.coachpoulpy.shared.Units
-import ch.coachpoulpy.shared.WeekBar
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -246,6 +245,12 @@ internal fun dayLabel(millis: Long): String = pattern("EEEdMMM").format(zoned(mi
 
 /** "24 Oct", in the user's order. */
 internal fun shortDayMonth(millis: Long): String = pattern("dMMM").format(zoned(millis))
+
+/** "Nov 2025", in the user's order. */
+internal fun monthYear(millis: Long): String = pattern("yMMM").format(zoned(millis))
+
+/** "2026". */
+internal fun yearOf(millis: Long): String = pattern("y").format(zoned(millis))
 
 /** Day and month in the user's order, such as "21/10" or "10/21". */
 internal fun shortDate(millis: Long): String = pattern("dM").format(zoned(millis))

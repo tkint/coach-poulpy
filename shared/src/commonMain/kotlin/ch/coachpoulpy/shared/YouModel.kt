@@ -19,6 +19,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import kotlinx.datetime.todayIn
 
@@ -29,6 +30,9 @@ enum class StatsPeriod { DAYS_7, DAYS_30, YEAR, ALL_TIME }
 enum class StatBlock(val key: String) {
     /** The Sessions card: how many, how long and how far. */
     SESSIONS_AND_TIME("sessions"),
+
+    /** Two bar charts of active minutes and distance, a bar per day, week, month or year following the period. */
+    WEEKLY_GRAPHS("graphs"),
 
     /** The Weight card, the longest run and the full octopuses. */
     RECORDS_AND_WEIGHT("records"),
@@ -74,6 +78,65 @@ data class PeriodStats(
     }
 }
 
+/** What one bar of the Weekly graphs covers. */
+enum class BarUnit { DAY, WEEK, MONTH, YEAR }
+
+/** One bar: the sessions that started in the day, week (Monday first), month or year that begins at [startMillis], local time. */
+data class ChartBar(val startMillis: Long, val activeMinutes: Int, val distanceMeters: Double)
+
+/**
+ * The bars of the Weekly graphs, oldest first; the last one is the current day, week, month or year.
+ * 7 days is a bar per day, 30 days five weeks, a year twelve months and all time a bar per year since the first session.
+ */
+data class PeriodBars(val unit: BarUnit, val bars: List<ChartBar>) {
+    companion object {
+        val EMPTY = PeriodBars(BarUnit.WEEK, emptyList())
+
+        fun of(rows: List<SessionRow>, period: StatsPeriod, now: Instant, zone: TimeZone): PeriodBars {
+            val today = now.toLocalDateTime(zone).date
+            val days = rows.map { Instant.fromEpochMilliseconds(it.startedAtMillis).toLocalDateTime(zone).date to it }
+                .filter { (day, _) -> day <= today }
+            val unit = when (period) {
+                StatsPeriod.DAYS_7 -> BarUnit.DAY
+                StatsPeriod.DAYS_30 -> BarUnit.WEEK
+                StatsPeriod.YEAR -> BarUnit.MONTH
+                StatsPeriod.ALL_TIME -> BarUnit.YEAR
+            }
+            val currentStart = startOf(unit, today)
+            val firstStart = when (period) {
+                StatsPeriod.DAYS_7 -> today.minus(DatePeriod(days = 6))
+                StatsPeriod.DAYS_30 -> currentStart.minus(DatePeriod(days = 28))
+                StatsPeriod.YEAR -> currentStart.minus(DatePeriod(months = 11))
+                StatsPeriod.ALL_TIME -> days.minOfOrNull { (day, _) -> startOf(unit, day) } ?: currentStart
+            }
+            val starts = generateSequence(firstStart) { next(unit, it) }.takeWhile { it <= currentStart }.toList()
+            val bars = starts.map { start ->
+                val inBar = days.filter { (day, _) -> startOf(unit, day) == startOf(unit, start) && (unit != BarUnit.DAY || day == start) }.map { it.second }
+                ChartBar(
+                    startMillis = start.atStartOfDayIn(zone).toEpochMilliseconds(),
+                    activeMinutes = (inBar.sumOf { it.activeSeconds } / 60).toInt(),
+                    distanceMeters = inBar.sumOf { it.distanceMeters ?: 0.0 },
+                )
+            }
+            return PeriodBars(unit, bars)
+        }
+
+        private fun startOf(unit: BarUnit, day: LocalDate): LocalDate = when (unit) {
+            BarUnit.DAY -> day
+            BarUnit.WEEK -> day.minus(DatePeriod(days = day.dayOfWeek.ordinal))
+            BarUnit.MONTH -> LocalDate(day.year, day.month, 1)
+            BarUnit.YEAR -> LocalDate(day.year, 1, 1)
+        }
+
+        private fun next(unit: BarUnit, start: LocalDate): LocalDate = when (unit) {
+            BarUnit.DAY -> start.plus(DatePeriod(days = 1))
+            BarUnit.WEEK -> start.plus(DatePeriod(days = 7))
+            BarUnit.MONTH -> start.plus(DatePeriod(months = 1))
+            BarUnit.YEAR -> start.plus(DatePeriod(years = 1))
+        }
+    }
+}
+
 /** The latest logged weight in kg, and how many whole days ago it was logged. */
 data class WeightNow(val kilograms: Double, val daysAgo: Int)
 
@@ -82,6 +145,8 @@ data class YouState(
     val loaded: Boolean = false,
     val period: StatsPeriod = StatsPeriod.DAYS_30,
     val stats: PeriodStats = PeriodStats(0, 0, 0.0, null, null),
+    /** The Weekly graphs' bars for the period. */
+    val bars: PeriodBars = PeriodBars.EMPTY,
     val weight: WeightNow? = null,
     /** Poulpy's tentacles over all time, not the period. */
     val fullOctopuses: Int = 0,
@@ -140,6 +205,7 @@ class YouModel internal constructor(
             loaded = past.loaded,
             period = period,
             stats = PeriodStats.of(past.sessions, period, now, zone),
+            bars = PeriodBars.of(past.sessions, period, now, zone),
             weight = latest?.let { WeightNow(it.value, latest.day.daysUntil(today).coerceAtLeast(0)) },
             fullOctopuses = past.fullOctopuses,
             tentaclesLit = past.tentaclesLit,

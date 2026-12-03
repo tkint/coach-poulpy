@@ -1,9 +1,6 @@
 package ch.coachpoulpy.shared
 
 import ch.coachpoulpy.core.model.SessionSource
-import ch.coachpoulpy.core.stats.DoneSession
-import ch.coachpoulpy.core.stats.HistoryStats
-import ch.coachpoulpy.core.stats.PeriodTotals
 import ch.coachpoulpy.core.stats.SessionTotals
 import ch.coachpoulpy.data.local.LocalStore
 import ch.coachpoulpy.data.local.StoredSession
@@ -56,19 +53,10 @@ data class SessionRow(
     val freeRun: Boolean = false,
 )
 
-data class PeriodUi(val sessions: Int, val activeMinutes: Int, val distanceMeters: Double)
-
-/** One bar of the weekly charts. [startMillis] is Monday at midnight, local time. */
-data class WeekBar(val startMillis: Long, val activeMinutes: Int, val distanceKm: Double, val isCurrent: Boolean)
-
 data class HistoryState(
     /** False until the sessions have been read once, so the screen does not flash "nothing yet". */
     val loaded: Boolean = false,
     val sessions: List<SessionRow> = emptyList(),
-    val thisWeek: PeriodUi = PeriodUi(0, 0, 0.0),
-    val thisMonth: PeriodUi = PeriodUi(0, 0, 0.0),
-    /** The last eight weeks, oldest first, the current one last. */
-    val weeks: List<WeekBar> = emptyList(),
     val totalSessions: Int = 0,
     /** The longest treadmill distance in one session, and when it started; null without any. */
     val longestRunMeters: Double? = null,
@@ -80,10 +68,7 @@ data class HistoryState(
     val firstMonthOffset: Int = 0,
     /** The day of the oldest session at midnight, local time: no earlier day is worth picking. Null without any session. */
     val firstDayMillis: Long? = null,
-) {
-    /** Whether the distance chart has anything to show. */
-    val hasDistance: Boolean get() = weeks.any { it.distanceKm > 0 }
-}
+)
 
 /** One day of the month grid. */
 data class CalendarDay(val day: Int, val sessionCount: Int, val isToday: Boolean, val isFuture: Boolean) {
@@ -179,7 +164,6 @@ class HistoryModel internal constructor(
             if (totals.isEmpty) null else session to totals
         }
         val now = clock.now()
-        val stats = HistoryStats.of(done.map { (s, t) -> DoneSession(s.record.startedAt, t) }, now, zone)
         val longest = done.filter { (_, t) -> (t.distanceMeters ?: 0.0) > 0 }.maxByOrNull { (_, t) -> t.distanceMeters!! }
         val poulpy = coach.status(finishedEnds, now)
         val oldest = done.minOfOrNull { (s, _) -> s.record.startedAt }?.toLocalDateTime(zone)?.date
@@ -187,16 +171,6 @@ class HistoryModel internal constructor(
         return HistoryState(
             loaded = true,
             sessions = done.map { (s, t) -> sessionRow(s, t, labels) },
-            thisWeek = stats.thisWeek.toUi(),
-            thisMonth = stats.thisMonth.toUi(),
-            weeks = stats.weeks.mapIndexed { index, week ->
-                WeekBar(
-                    startMillis = week.monday.atStartOfDayIn(zone).toEpochMilliseconds(),
-                    activeMinutes = week.totals.active.inWholeMinutes.toInt(),
-                    distanceKm = week.totals.distanceMeters / 1000,
-                    isCurrent = index == stats.weeks.lastIndex,
-                )
-            },
             totalSessions = done.size,
             longestRunMeters = longest?.second?.distanceMeters,
             longestRunMillis = longest?.first?.record?.startedAt?.toEpochMilliseconds(),
@@ -218,8 +192,6 @@ class HistoryModel internal constructor(
         store.saveDetails(id, session.title ?: recorded.plan.name, session.format ?: recorded.plan.workoutFormat, totals)
         return totals
     }
-
-    private fun PeriodTotals.toUi() = PeriodUi(sessions, active.inWholeMinutes.toInt(), distanceMeters)
 }
 
 /** A finished session as the history and Home show it. */

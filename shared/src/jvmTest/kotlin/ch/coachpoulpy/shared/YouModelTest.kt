@@ -90,7 +90,7 @@ class YouModelTest {
     @Test
     fun aBlockMissingFromTheSavedTextIsAddedLastAndShown() {
         assertEquals(
-            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true)),
+            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.WEEKLY_GRAPHS, true)),
             StatBlocks.parse("records:0,gone:1"),
         )
     }
@@ -98,13 +98,71 @@ class YouModelTest {
     @Test
     fun movingABlockPutsItAtThatPlace() {
         val moved = StatBlocks.move(StatBlocks.DEFAULT, StatBlock.RECORDS_AND_WEIGHT, 0)
-        assertEquals(listOf(StatBlock.RECORDS_AND_WEIGHT, StatBlock.SESSIONS_AND_TIME), moved.map { it.block })
+        assertEquals(listOf(StatBlock.RECORDS_AND_WEIGHT, StatBlock.SESSIONS_AND_TIME, StatBlock.WEEKLY_GRAPHS), moved.map { it.block })
         assertEquals(StatBlocks.DEFAULT, StatBlocks.move(moved, StatBlock.RECORDS_AND_WEIGHT, 5))
     }
 
     @Test
     fun switchingABlockOffKeepsItsPlace() {
         val off = StatBlocks.show(StatBlocks.DEFAULT, StatBlock.SESSIONS_AND_TIME, false)
-        assertEquals(listOf(false, true), off.map { it.shown })
+        assertEquals(listOf(false, true, true), off.map { it.shown })
+    }
+
+    @Test
+    fun weeklyGraphsSitAfterSessionsAndTimeByDefault() {
+        assertEquals(listOf(StatBlock.SESSIONS_AND_TIME, StatBlock.WEEKLY_GRAPHS, StatBlock.RECORDS_AND_WEIGHT), StatBlocks.DEFAULT.map { it.block })
+    }
+
+    @Test
+    fun sevenDaysDrawABarPerDayEndingToday() {
+        val bars = PeriodBars.of(rows, StatsPeriod.DAYS_7, now, zone)
+        assertEquals(BarUnit.DAY, bars.unit)
+        assertEquals(7, bars.bars.size)
+        assertEquals(40, bars.bars.first().activeMinutes)
+        assertEquals(20, bars.bars.last().activeMinutes)
+        assertEquals(3000.0, bars.bars.last().distanceMeters)
+        assertEquals(0, bars.bars[1].activeMinutes)
+    }
+
+    @Test
+    fun thirtyDaysDrawFiveWeeksFromMondayEndingWithThisOne() {
+        val bars = PeriodBars.of(rows, StatsPeriod.DAYS_30, now, zone)
+        assertEquals(BarUnit.WEEK, bars.unit)
+        assertEquals(5, bars.bars.size)
+        // Weeks start 21 Sep, 28 Sep, 5 Oct, 12 Oct and 19 Oct: 60 + 70 min, none, none, 40 + 50 min, today's 20 min.
+        assertEquals(listOf(130, 0, 0, 90, 20), bars.bars.map { it.activeMinutes })
+        assertEquals(LocalDate.parse("2026-10-19").atStartOfDayIn(zone).toEpochMilliseconds(), bars.bars.last().startMillis)
+    }
+
+    @Test
+    fun aYearDrawsTwelveMonthsEndingWithThisOne() {
+        val bars = PeriodBars.of(rows, StatsPeriod.YEAR, now, zone)
+        assertEquals(BarUnit.MONTH, bars.unit)
+        assertEquals(12, bars.bars.size)
+        assertEquals(LocalDate.parse("2025-11-01").atStartOfDayIn(zone).toEpochMilliseconds(), bars.bars.first().startMillis)
+        // October 2026: today 20 + 40 + 50.
+        assertEquals(110, bars.bars.last().activeMinutes)
+        assertEquals(8200.0, bars.bars.last().distanceMeters)
+    }
+
+    @Test
+    fun allTimeDrawsAYearPerBarFromTheFirstSession() {
+        val bars = PeriodBars.of(rows, StatsPeriod.ALL_TIME, now, zone)
+        assertEquals(BarUnit.YEAR, bars.unit)
+        assertEquals(2, bars.bars.size)
+        assertEquals(25, bars.bars.first().activeMinutes)
+        assertEquals(240, bars.bars.last().activeMinutes)
+    }
+
+    @Test
+    fun withoutSessionsAllTimeDrawsOneEmptyBarForThisYear() {
+        val bars = PeriodBars.of(emptyList(), StatsPeriod.ALL_TIME, now, zone)
+        assertEquals(listOf(0), bars.bars.map { it.activeMinutes })
+    }
+
+    @Test
+    fun aSessionInTheFutureIsNotDrawn() {
+        val bars = PeriodBars.of(listOf(row("later", "2026-10-25")), StatsPeriod.DAYS_7, now, zone)
+        assertEquals(0, bars.bars.sumOf { it.activeMinutes })
     }
 }
