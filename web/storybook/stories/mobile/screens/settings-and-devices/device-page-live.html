@@ -1,0 +1,21 @@
+<main class="phone">
+  <MobileTopBar title="Fitbit Air" leading="back" back-label="Back to devices" />
+  <p class="app-bar-sub">Connected · battery 82%</p>
+  <div class="settings-body" style="padding-top: var(--cp-space-md); gap: var(--cp-space-md);">
+    <span class="label label-row">What it sends</span>
+    <ul class="measure-list" id="measures">
+      <li><span class="measure-text"><strong>Heart rate</strong><small>About once a second</small></span><span class="measure-value">139 bpm</span></li>
+      <li><span class="measure-text"><strong>Steps</strong><small>Synced 4 minutes ago</small></span><span class="measure-value">4 812</span></li>
+      <li><span class="measure-text"><strong>Battery</strong><small>Read when connected</small></span><span class="measure-value">82%</span></li>
+    </ul>
+    <span class="label label-row">Signal quality</span>
+    <ul class="measure-list" id="signal">
+      <li><span class="measure-text"><strong>Update rate</strong></span><span class="measure-value">1.0 / s</span></li>
+      <li><span class="measure-text"><strong>Gaps</strong><small>No reading for more than 3 seconds</small></span><span class="measure-value">0</span></li>
+    </ul>
+    <div style="display: flex; gap: var(--cp-space-sm);">
+      <MobileButton kind="secondary" size="md" class="text-button" style="border: 2px solid var(--cp-outline);">Disconnect</MobileButton>
+      <button type="button" class="text-button text-button--danger">Forget this device</button>
+    </div>
+  </div>
+</main>

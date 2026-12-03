@@ -1,0 +1,27 @@
+<main class="phone">
+  <MobileTopBar title="Heart rate" leading="back" back-label="Back to live data" />
+  <p class="app-bar-sub">Tap a device to use it in Live</p>
+  <div class="settings-body" style="padding-top: var(--cp-space-md);">
+    <div class="source-card" data-component="source-card" role="radiogroup" aria-label="Heart rate source">
+      <div class="source-head"><strong>Source</strong><span class="live-tag">live</span></div>
+      <button type="button" role="radio" aria-checked="true" class="source-row"><span class="source-text"><strong>Automatic</strong><small>Heart rate band</small></span><span class="source-value">142 bpm</span><MobileIcon name="check" :size="20" /></button>
+      <button type="button" role="radio" aria-checked="false" class="source-row"><span class="source-text"><strong>Heart rate band</strong><small>Chest · 0.4 s ago</small></span><span class="source-value">142 bpm</span></button>
+      <button type="button" role="radio" aria-checked="false" class="source-row"><span class="source-text"><strong>Fitbit Air</strong><small>Wrist · 1.1 s ago</small></span><span class="source-value">139 bpm</span></button>
+      <button type="button" role="radio" aria-checked="false" class="source-row"><span class="source-text"><strong>Home treadmill</strong><small>Grips · 2.0 s ago</small></span><span class="source-value">150 bpm</span></button>
+    </div>
+    <section class="source-card" data-component="compare-card" aria-labelledby="compare-title">
+      <div class="source-head"><strong id="compare-title">Last 60 seconds</strong><span class="live-tag">live</span></div>
+      <svg viewBox="0 0 330 130" class="compare-chart" role="img" aria-label="Heart rate of the three devices over the last 60 seconds: the band and the Fitbit Air agree within 3 bpm, the treadmill grips read higher and jump around.">
+        <text x="0" y="10">bpm</text>
+        <line x1="30" x2="330" y1="24" y2="24" class="grid" /><text x="0" y="28">160</text>
+        <line x1="30" x2="330" y1="64" y2="64" class="grid" /><text x="0" y="68">140</text>
+        <line x1="30" x2="330" y1="104" y2="104" class="grid" /><text x="0" y="108">120</text>
+        <polyline class="line line--third" points="30,66 70,60 110,66 150,52 190,64 230,44 270,56 330,40" />
+        <polyline class="line line--second" points="30,86 70,80 110,74 150,70 190,64 230,60 270,56 330,54" />
+        <polyline class="line line--chosen" points="30,82 70,76 110,70 150,68 190,60 230,56 270,52 330,50" />
+      </svg>
+      <div class="chart-key"><span class="key--chosen"><i></i>Heart rate band</span><span><i></i>Fitbit Air</span><span class="key--third"><i></i>Home treadmill</span></div>
+      <div class="source-foot"><span>Biggest gap between devices</span><strong>11 bpm</strong></div>
+    </section>
+  </div>
+</main>
