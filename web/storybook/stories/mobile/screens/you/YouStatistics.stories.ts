@@ -5,6 +5,11 @@ import screenYouPending from './you-pending.html?raw'
 import screenYouSignedIn from './you-signed-in.html?raw'
 import screenYouWeeklyGraphs from './you-weekly-graphs.html?raw'
 import screenYouEditWeekly from './you-edit-statistics-weekly-graphs.html?raw'
+import screenWG7days from './you-weekly-graphs-7-days.html?raw'
+import screenWGYear from './you-weekly-graphs-year.html?raw'
+import screenWGAllTime from './you-weekly-graphs-all-time.html?raw'
+import screenWGEmpty from './you-weekly-graphs-empty.html?raw'
+import screenWGOneChart from './you-weekly-graphs-one-chart.html?raw'
 import screenYouEditStatistics from './you-edit-statistics.html?raw'
 
 // You is one scrolling page: the profile card with its badge, then Statistics. The cog opens Settings.
@@ -22,15 +27,50 @@ export const YouGuest: Story = { name: 'You, guest', ...screen(screenYouGuest) }
 export const YouPending: Story = { name: 'You, confirm your email', ...screen(screenYouPending) }
 /** You · signed in. */
 export const YouSignedIn: Story = { name: 'You, signed in', ...screen(screenYouSignedIn) }
-/** You · signed in, with the Weekly graphs block: active minutes and distance for the last 8 weeks, the current week in the strong colour. Draft for #552. */
+/** You · Weekly graphs, 30 days: active minutes and distance for the last 5 weeks, the current week in the strong colour. Draft for #552. */
 export const YouWeeklyGraphs: Story = {
-  name: 'You, weekly graphs',
+  name: 'Weekly graphs, 30 days',
   tags: ['!autodocs', 'draft'],
   ...screen(screenYouWeeklyGraphs),
   parameters: { mockup: { issue: 552 } },
 }
 /** Edit statistics · a switch and a handle per block, to choose and order what You shows. */
 export const YouEditStatistics: Story = { name: 'Edit statistics', ...screen(screenYouEditStatistics) }
+/** You · Weekly graphs, daily bars. Draft for #552. */
+export const YouWeeklyGraphs7days: Story = {
+  name: 'Weekly graphs, 7 days',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWG7days),
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, monthly bars. Draft for #552. */
+export const YouWeeklyGraphsYear: Story = {
+  name: 'Weekly graphs, Year',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWGYear),
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, yearly bars. Draft for #552. */
+export const YouWeeklyGraphsAllTime: Story = {
+  name: 'Weekly graphs, All time',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWGAllTime),
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, no session yet. Draft for #552. */
+export const YouWeeklyGraphsEmpty: Story = {
+  name: 'Weekly graphs, Empty',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWGEmpty),
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, alternative: one chart with a Minutes / Distance / Sessions switch. Draft for #552. */
+export const YouWeeklyGraphsOneChart: Story = {
+  name: 'Weekly graphs, One chart, metric switch',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWGOneChart),
+  parameters: { mockup: { issue: 552 } },
+}
 /** Edit statistics · with the Weekly graphs block, after Sessions and time. Draft for #552. */
 export const YouEditWeeklyGraphs: Story = {
   name: 'Edit statistics, weekly graphs',
