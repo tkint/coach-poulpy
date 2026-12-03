@@ -1,8 +1,6 @@
 # Contributing
 
-This page is the path from an idea to a merged pull request: which skill to use, in what order, and what it leaves behind.
-
-The repository's engineering rules, area-specific guidance and required checks live in [CLAUDE.md](CLAUDE.md) and [the agent guides](docs/agents/). This page focuses on the workflow and GitHub conventions.
+The path from an idea to a merged pull request: which skill to use, in what order, and what it leaves behind. The engineering rules and required checks are in [CLAUDE.md](CLAUDE.md), not here.
 
 ## The flow
 
