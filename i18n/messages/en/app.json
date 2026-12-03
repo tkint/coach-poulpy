@@ -795,6 +795,7 @@
     "graphsInfoWeek": "Week starting, {from} to {to}. The current week is the strong bar. A week with no session is left empty.",
     "graphsInfoMonth": "Months, {from} to {to}. The current month is the strong bar. A month with no session is left empty.",
     "graphsInfoYear": "Since {from}. The current year is the strong bar. A year with no session is left empty.",
+    "graphsNoDistance": "No distance in this period",
     "graphsEmptyTitle": "No sessions yet",
     "graphsEmptyBody": "Your weeks will fill in here once you finish a session.",
     "blockRecords": "Records and weight",

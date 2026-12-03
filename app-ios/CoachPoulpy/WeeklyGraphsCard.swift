@@ -3,87 +3,47 @@ import Shared
 
 /// Chart colours from the You mockup. Ember stays for Poulpy's grumpy side, so the distance chart is deep blue.
 private enum GraphColor {
-    static let minutesPast = Color(light: 0x7FCBF0, dark: 0x0C4A73)
+    static let timePast = Color(light: 0x7FCBF0, dark: 0x0C4A73)
     static let distanceCurrent = Color(light: 0x0C4A73, dark: 0xCDEBFA)
     static let distancePast = Color(light: 0xB6C4D0, dark: 0x374555)
 }
 
-/// You's Weekly graphs: active minutes and distance as bars, a bar per day, week, month or year following the period, the
-/// current one last in the stronger colour. The info button at the top right holds the notes; with no session in the period
-/// the card shows Poulpy's empty state instead.
+/// You's Weekly graphs: one card per chart, active time and distance, each with its own scale. A bar per day, week, month or
+/// year following the period, the current one last in the stronger colour. Each card has an info button at its top right with
+/// the notes; with no session in the period Poulpy's empty state replaces the cards.
 struct WeeklyGraphsCard: View {
     let bars: PeriodBars
     @Environment(\.unitSystem) private var units
-    @State private var infoOpen = false
 
     var body: some View {
         let items = bars.bars
         if items.allSatisfy({ $0.sessions == 0 }) {
             EmptyState(title: Text("you.graphsEmptyTitle"), message: Text("you.graphsEmptyBody"), image: "PoulpyMoodHappy")
         } else {
-            card(items)
+            cards(items)
         }
     }
 
-    private func card(_ items: [ChartBar]) -> some View {
+    private func cards(_ items: [ChartBar]) -> some View {
         let labels = items.map(barLabel)
         let unitName = Units.shared.distance(meters: 1000, system: units, decimals: 1).unit
-        return VStack(alignment: .leading, spacing: 14) {
-            chart(
-                title: L("you.graphsTime\(suffix)"),
-                items: items, labels: labels,
-                value: { Double($0.activeSeconds) },
-                text: { compactTime(Int64($0)) },
-                current: PoulpyColor.primary, past: GraphColor.minutesPast, height: 76
+        let distances = items.map { Units.shared.distance(meters: $0.distanceMeters, system: units, decimals: 1).value }
+        let topSeconds = ChartScale.shared.niceTopSeconds(seconds: items.map { $0.activeSeconds }.max() ?? 0)
+        return VStack(spacing: PoulpySpace.md) {
+            GraphCard(
+                title: L("you.graphsTime\(suffix)"), info: infoText, labels: labels,
+                values: items.map { Double($0.activeSeconds) }, top: Double(topSeconds),
+                tick: { compactTime(Int64($0)) }, empty: nil,
+                current: PoulpyColor.primary, past: GraphColor.timePast
             )
-            chart(
-                title: L("you.graphsDistance\(suffix) %@", unitName),
-                items: items, labels: labels,
-                value: { Units.shared.distance(meters: $0.distanceMeters, system: units, decimals: 1).value },
-                text: { $0.formatted(.number.precision(.fractionLength(1))) },
-                current: GraphColor.distanceCurrent, past: GraphColor.distancePast, height: 56
+            GraphCard(
+                title: L("you.graphsDistance\(suffix) %@", unitName), info: infoText, labels: labels,
+                values: distances, top: ChartScale.shared.niceTop(value: distances.max() ?? 0),
+                tick: { $0.formatted(.number.precision(.fractionLength($0.truncatingRemainder(dividingBy: 1) == 0 ? 0 : 1))) },
+                empty: L("you.graphsNoDistance"),
+                current: GraphColor.distanceCurrent, past: GraphColor.distancePast
             )
-            HStack(spacing: 6) {
-                ForEach(labels.indices, id: \.self) { index in
-                    Text(labels[index])
-                        .font(.poulpy(.caption2).weight(.heavy))
-                        .foregroundStyle(PoulpyColor.onSurfaceVariant)
-                        .lineLimit(1)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .accessibilityHidden(true)
         }
-        .padding(EdgeInsets(top: 14, leading: 16, bottom: 14, trailing: 16))
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.lg))
-        .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.lg).stroke(PoulpyColor.outline))
-        .overlay(alignment: .topTrailing) {
-            VStack(alignment: .trailing, spacing: 0) {
-                Button { infoOpen.toggle() } label: {
-                    LucideIcon(.info, size: 20).frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text("you.graphsInfo"))
-                if infoOpen { infoBubble }
-            }
-            .padding(4)
-        }
-        .zIndex(infoOpen ? 1 : 0)
-    }
-
-    /// The notes the card keeps out of sight: the span the bars cover and how to read them.
-    private var infoBubble: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("you.blockGraphs").font(.poulpy(.subheadline).weight(.heavy))
-            Text(infoText).font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
-        }
-        .frame(width: 240, alignment: .leading)
-        .padding(PoulpySpace.md)
-        .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.md))
-        .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.md).stroke(PoulpyColor.outline))
-        .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
-        .onTapGesture { infoOpen = false }
     }
 
     private var infoText: String {
@@ -102,49 +62,6 @@ struct WeeklyGraphsCard: View {
         return "Year"
     }
 
-    /// One bar per entry, the last one in the stronger colour, the value above each bar.
-    private func chart(
-        title: String,
-        items: [ChartBar],
-        labels: [String],
-        value: @escaping (ChartBar) -> Double,
-        text: @escaping (Double) -> String,
-        current: Color,
-        past: Color,
-        height: CGFloat
-    ) -> some View {
-        let top = items.map(value).max().flatMap { $0 > 0 ? $0 : nil } ?? 1
-        let description = items.indices.map { "\(labels[$0]): \(text(value(items[$0])))" }.joined(separator: ", ")
-        return VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(.poulpy(.footnote).weight(.semibold))
-                .foregroundStyle(PoulpyColor.onSurface)
-                .padding(.trailing, 40)
-            HStack(alignment: .bottom, spacing: 6) {
-                ForEach(items.indices, id: \.self) { index in
-                    let v = value(items[index])
-                    VStack(spacing: 3) {
-                        Spacer(minLength: 0)
-                        if v > 0 {
-                            Text(text(v))
-                                .font(.poulpy(.caption2).weight(.heavy))
-                                .foregroundStyle(PoulpyColor.onSurfaceVariant)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                        }
-                        RoundedRectangle(cornerRadius: 4)
-                            .fill(index == items.count - 1 ? current : past)
-                            .frame(height: max(height * v / top, 2))
-                    }
-                    .frame(maxWidth: .infinity)
-                }
-            }
-            .frame(height: height + 24)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(verbatim: "\(title). \(description)"))
-        }
-    }
-
     /// The short label under a bar: the weekday letter, the day a week starts, the month letter or the year.
     private func barLabel(_ bar: ChartBar) -> String {
         let date = Date(timeIntervalSince1970: TimeInterval(bar.startMillis) / 1000)
@@ -153,6 +70,118 @@ struct WeeklyGraphsCard: View {
         if bars.unit == BarUnit.week { return String(calendar.component(.day, from: date)) }
         if bars.unit == BarUnit.month { return date.formatted(.dateTime.month(.narrow)) }
         return String(calendar.component(.year, from: date))
+    }
+}
+
+/// One chart in its own card: the title and the info button, then the plot, or [empty] when it has nothing to draw.
+private struct GraphCard: View {
+    let title: String
+    let info: String
+    let labels: [String]
+    let values: [Double]
+    let top: Double
+    let tick: (Double) -> String
+    let empty: String?
+    let current: Color
+    let past: Color
+    @State private var infoOpen = false
+
+    private let plotHeight: CGFloat = 96
+    private let scaleWidth: CGFloat = 44
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .center) {
+                Text(title).font(.poulpy(.footnote).weight(.semibold)).foregroundStyle(PoulpyColor.onSurface)
+                Spacer(minLength: 0)
+                Button { infoOpen.toggle() } label: {
+                    LucideIcon(.info, size: 20).frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("you.graphsInfo"))
+            }
+            .padding(.leading, 16)
+            .padding(.trailing, 4)
+            .padding(.top, 2)
+            Group {
+                if let empty, values.allSatisfy({ $0 == 0 }) {
+                    Text(empty).font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                } else {
+                    plot
+                }
+            }
+            .padding(EdgeInsets(top: 0, leading: 16, bottom: 14, trailing: 16))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.lg))
+        .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.lg).stroke(PoulpyColor.outline))
+        .overlay(alignment: .topTrailing) {
+            if infoOpen { infoBubble.padding(.top, 48).padding(.trailing, 4) }
+        }
+        .zIndex(infoOpen ? 1 : 0)
+    }
+
+    /// The notes the card keeps out of sight: the span the bars cover and how to read them.
+    private var infoBubble: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("you.blockGraphs").font(.poulpy(.subheadline).weight(.heavy))
+            Text(info).font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+        }
+        .frame(width: 240, alignment: .leading)
+        .padding(PoulpySpace.md)
+        .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.md))
+        .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.md).stroke(PoulpyColor.outline))
+        .shadow(color: .black.opacity(0.18), radius: 12, y: 6)
+        .onTapGesture { infoOpen = false }
+    }
+
+    /// A scale on the left with gridlines at 0, half and the top, a bar per entry and its label below.
+    private var plot: some View {
+        let description = values.indices.map { "\(labels[$0]): \(tick(values[$0]))" }.joined(separator: ", ")
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .trailing) {
+                    Text(tick(top))
+                    Spacer(minLength: 0)
+                    Text(tick(top / 2))
+                    Spacer(minLength: 0)
+                    Text(tick(0))
+                }
+                .font(.poulpy(.caption2))
+                .foregroundStyle(PoulpyColor.onSurfaceVariant)
+                .lineLimit(1)
+                .frame(width: scaleWidth, height: plotHeight, alignment: .trailing)
+                ZStack(alignment: .bottom) {
+                    VStack(spacing: 0) {
+                        ForEach(0..<3, id: \.self) { line in
+                            Rectangle().fill(PoulpyColor.outline).frame(height: 1)
+                            if line < 2 { Spacer(minLength: 0) }
+                        }
+                    }
+                    HStack(alignment: .bottom, spacing: 6) {
+                        ForEach(values.indices, id: \.self) { index in
+                            RoundedRectangle(cornerRadius: 4)
+                                .fill(index == values.count - 1 ? current : past)
+                                .frame(height: values[index] > 0 ? max(plotHeight * min(values[index] / top, 1), 2) : 0)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+                .frame(height: plotHeight)
+            }
+            HStack(spacing: 6) {
+                ForEach(labels.indices, id: \.self) { index in
+                    Text(labels[index])
+                        .font(.poulpy(.caption2).weight(.heavy))
+                        .foregroundStyle(PoulpyColor.onSurfaceVariant)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .padding(.leading, scaleWidth + 8)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: "\(title). \(description)"))
     }
 }
 

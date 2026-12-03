@@ -795,6 +795,7 @@
     "graphsInfoWeek": "Semaines du {from} au {to}. La semaine en cours est la barre foncée. Une semaine sans séance reste vide.",
     "graphsInfoMonth": "Mois, de {from} à {to}. Le mois en cours est la barre foncée. Un mois sans séance reste vide.",
     "graphsInfoYear": "Depuis {from}. L’année en cours est la barre foncée. Une année sans séance reste vide.",
+    "graphsNoDistance": "Aucune distance sur cette période",
     "graphsEmptyTitle": "Aucune séance pour l’instant",
     "graphsEmptyBody": "Vos semaines se rempliront ici dès votre première séance terminée.",
     "blockRecords": "Records et poids",

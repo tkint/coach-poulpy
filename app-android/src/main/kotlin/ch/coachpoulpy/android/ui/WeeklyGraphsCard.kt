@@ -3,18 +3,16 @@ package ch.coachpoulpy.android.ui
 import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
@@ -28,6 +26,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import ch.coachpoulpy.android.R
+import ch.coachpoulpy.shared.ChartScale
 import ch.coachpoulpy.shared.BarUnit
 import ch.coachpoulpy.shared.ChartBar
 import ch.coachpoulpy.shared.PeriodBars
@@ -50,9 +51,9 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * You's Weekly graphs: active minutes and distance as bars, a bar per day, week, month or year following the period, the
- * current one last in the stronger colour. The info button at the top right holds the notes; with no session in the period
- * the card shows Poulpy's empty state instead.
+ * You's Weekly graphs: one card per chart, active time and distance, each with its own scale. A bar per day, week, month or
+ * year following the period, the current one last in the stronger colour. Each card has an info button at its top right with
+ * the notes; with no session in the period Poulpy's empty state replaces the cards.
  */
 @Composable
 internal fun WeeklyGraphsCard(bars: PeriodBars, modifier: Modifier = Modifier) {
@@ -66,60 +67,147 @@ internal fun WeeklyGraphsCard(bars: PeriodBars, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val unitName = Units.distance(1000.0, units).unit
     val labels = bars.bars.map { barLabel(bars.unit, it) }
+    val info = infoText(bars)
+    val topSeconds = ChartScale.niceTopSeconds(bars.bars.maxOf { it.activeSeconds })
+    val distances = bars.bars.map { Units.distance(it.distanceMeters, units, 1).value }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PoulpySpace.md)) {
+        GraphCard(
+            title = stringResource(timeTitle(bars.unit)),
+            info = info,
+            bars = bars.bars,
+            labels = labels,
+            values = bars.bars.map { it.activeSeconds.toDouble() },
+            top = topSeconds.toDouble(),
+            tick = { compactTime(context, it.toLong()) },
+            empty = null,
+            current = colors.primary,
+            past = if (dark) PoulpyPalette.Lagoon800 else PoulpyPalette.Lagoon300,
+        )
+        // Deep blue, not ember: ember is kept for Poulpy's grumpy side.
+        GraphCard(
+            title = stringResource(distanceTitle(bars.unit), unitName),
+            info = info,
+            bars = bars.bars,
+            labels = labels,
+            values = distances,
+            top = ChartScale.niceTop(distances.max()),
+            tick = { value -> if (value % 1.0 == 0.0) String.format(Locale.getDefault(), "%.0f", value) else String.format(Locale.getDefault(), "%.1f", value) },
+            empty = stringResource(R.string.you_graphsNoDistance),
+            current = if (dark) PoulpyPalette.Lagoon100 else PoulpyPalette.Lagoon800,
+            past = if (dark) PoulpyPalette.Neutral700 else PoulpyPalette.Neutral300,
+        )
+    }
+}
+
+/** One chart in its own card: the title and the info button, then the plot, or [empty] when it has nothing to draw. */
+@Composable
+private fun GraphCard(
+    title: String,
+    info: String,
+    bars: List<ChartBar>,
+    labels: List<String>,
+    values: List<Double>,
+    top: Double,
+    tick: (Double) -> String,
+    empty: String?,
+    current: Color,
+    past: Color,
+) {
+    val colors = MaterialTheme.colorScheme
     var infoOpen by remember { mutableStateOf(false) }
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(PoulpyRadius.lg),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        Box {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                BarChart(
-                    title = stringResource(minutesTitle(bars.unit)),
-                    bars = bars.bars,
-                    labels = labels,
-                    value = { it.activeSeconds.toDouble() },
-                    text = { compactTime(context, it.toLong()) },
-                    current = colors.primary,
-                    past = if (dark) PoulpyPalette.Lagoon800 else PoulpyPalette.Lagoon300,
-                    barHeight = 76,
-                )
-                // Deep blue, not ember: ember is kept for Poulpy's grumpy side.
-                BarChart(
-                    title = stringResource(distanceTitle(bars.unit), unitName),
-                    bars = bars.bars,
-                    labels = labels,
-                    value = { Units.distance(it.distanceMeters, units, 1).value },
-                    text = { String.format(Locale.getDefault(), "%.1f", it) },
-                    current = if (dark) PoulpyPalette.Lagoon100 else PoulpyPalette.Lagoon800,
-                    past = if (dark) PoulpyPalette.Neutral700 else PoulpyPalette.Neutral300,
-                    barHeight = 56,
-                )
-                Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    labels.forEach { label ->
-                        Text(
-                            label,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp, bottom = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(title, style = MaterialTheme.typography.labelLarge, color = colors.onSurface, modifier = Modifier.weight(1f))
+                Box {
+                    IconButton(onClick = { infoOpen = true }, modifier = Modifier.size(PoulpySize.touch)) {
+                        Icon(Lucide.Info, contentDescription = stringResource(R.string.you_graphsInfo), modifier = Modifier.size(20.dp))
+                    }
+                    DropdownMenu(expanded = infoOpen, onDismissRequest = { infoOpen = false }) {
+                        Column(Modifier.widthIn(max = 240.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(stringResource(R.string.you_blockGraphs), style = MaterialTheme.typography.titleSmall)
+                            Text(info, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            Column(Modifier.padding(end = 12.dp)) {
+                if (empty != null && values.all { it == 0.0 }) {
+                    Text(empty, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
+                } else {
+                    BarPlot(title, bars, labels, values, top, tick, current, past)
+                }
+            }
+        }
+    }
+}
+
+/** The plot: a scale on the left with gridlines at 0, half and the top, a bar per entry and its label below. */
+@Composable
+private fun BarPlot(
+    title: String,
+    bars: List<ChartBar>,
+    labels: List<String>,
+    values: List<Double>,
+    top: Double,
+    tick: (Double) -> String,
+    current: Color,
+    past: Color,
+) {
+    val colors = MaterialTheme.colorScheme
+    val plotHeight = 96.dp
+    val scaleWidth = 44.dp
+    val grid = colors.outlineVariant
+    val description = bars.indices.joinToString { "${labels[it]}: ${tick(values[it])}" }
+    Column(Modifier.clearAndSetSemantics { contentDescription = "$title. $description" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.width(scaleWidth).height(plotHeight), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.SpaceBetween) {
+                listOf(top, top / 2, 0.0).forEach { value ->
+                    Text(tick(value), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, softWrap = false)
+                }
+            }
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(plotHeight)
+                    .drawBehind {
+                        listOf(0f, 0.5f, 1f).forEach { fraction ->
+                            val y = size.height * fraction
+                            drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                        }
+                    },
+            ) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                    values.forEachIndexed { index, v ->
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(if (v > 0) (plotHeight * (v / top).toFloat().coerceIn(0f, 1f)).coerceAtLeast(2.dp) else 0.dp)
+                                .background(
+                                    if (index == values.lastIndex) current else past,
+                                    RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp),
+                                ),
                         )
                     }
                 }
             }
-            Box(Modifier.align(Alignment.TopEnd)) {
-                IconButton(onClick = { infoOpen = true }, modifier = Modifier.size(PoulpySize.touch)) {
-                    Icon(Lucide.Info, contentDescription = stringResource(R.string.you_graphsInfo), modifier = Modifier.size(20.dp))
-                }
-                DropdownMenu(expanded = infoOpen, onDismissRequest = { infoOpen = false }) {
-                    Column(Modifier.widthIn(max = 240.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(stringResource(R.string.you_blockGraphs), style = MaterialTheme.typography.titleSmall)
-                        Text(infoText(bars), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    }
-                }
+        }
+        Row(Modifier.padding(start = scaleWidth + 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            labels.forEach { label ->
+                Text(
+                    label,
+                    modifier = Modifier.weight(1f),
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
             }
         }
     }
@@ -134,47 +222,6 @@ private fun WeeklyGraphsEmpty(modifier: Modifier) {
         modifier = modifier.fillMaxWidth(),
         image = R.drawable.poulpy_mood_happy,
     )
-}
-
-/** One bar per entry, the last one in the stronger colour, the value above each bar. */
-@Composable
-private fun BarChart(
-    title: String,
-    bars: List<ChartBar>,
-    labels: List<String>,
-    value: (ChartBar) -> Double,
-    text: (Double) -> String,
-    current: Color,
-    past: Color,
-    barHeight: Int,
-) {
-    val max = bars.maxOfOrNull(value)?.takeIf { it > 0 } ?: 1.0
-    val description = bars.indices.joinToString { "${labels[it]}: ${text(value(bars[it]))}" }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(end = 40.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth().height((barHeight + 24).dp).clearAndSetSemantics { contentDescription = "$title. $description" },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            bars.forEachIndexed { index, bar ->
-                val v = value(bar)
-                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.weight(1f))
-                    if (v > 0) Text(text(v), style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.ExtraBold, maxLines = 1, softWrap = false)
-                    Box(
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(top = 3.dp)
-                            .height((barHeight * (v / max)).dp.coerceAtLeast(2.dp))
-                            .background(
-                                if (index == bars.lastIndex) current else past,
-                                RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp),
-                            ),
-                    )
-                }
-            }
-        }
-    }
 }
 
 /** An active time to the second, such as "4 s", "12 min 30 s" or "1 h 5 min": every unit that is not zero. */
@@ -198,7 +245,7 @@ private fun compactTime(context: Context, seconds: Long): String {
     }
 }
 
-private fun minutesTitle(unit: BarUnit): Int = when (unit) {
+private fun timeTitle(unit: BarUnit): Int = when (unit) {
     BarUnit.DAY -> R.string.you_graphsTimeDay
     BarUnit.WEEK -> R.string.you_graphsTimeWeek
     BarUnit.MONTH -> R.string.you_graphsTimeMonth
