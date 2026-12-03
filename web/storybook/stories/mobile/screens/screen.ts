@@ -9,10 +9,7 @@ import styles from './screens.css?inline'
 // they never reached the old mockup pages. The tokens come through from the page's :root, and so do the fonts.
 // Poulpy's drawings are named by their file, as the markup writes them.
 
-// A screen shown behind a sheet is a nested story; it takes the workshop's current theme.
-const withTheme = (html: string) => html.replace(/(src="iframe\.html\?[^"]*)"/g, (_, src: string) => `${src}&amp;globals=theme:${document.documentElement.dataset.theme ?? 'light'}"`)
-
-const markupOf = (html: string) => withTheme(html).replace(/(?:\.\.\/)+poulpy\/(\w+)\.svg/g, (path, name: string) => (poulpyDrawings as Record<string, string>)[name] ?? path)
+const markupOf = (html: string) => html.replace(/(?:\.\.\/)+poulpy\/(\w+)\.svg/g, (path, name: string) => (poulpyDrawings as Record<string, string>)[name] ?? path)
 
 export const Screen = defineComponent({
   props: {
@@ -25,13 +22,11 @@ export const Screen = defineComponent({
     const host = ref<HTMLElement>()
     onMounted(() => {
       const root = host.value!.attachShadow({ mode: 'open' })
-      // A screen shown behind a sheet (?embedded) drops its device edge, as the sheet's own frame is the one on show.
-      const embedded = new URLSearchParams(location.search).has('embedded') ? ' cp-screen--embedded' : ''
       // The markup is a Vue template, so a screen can use the mobile components. Its own <style> blocks are lifted out
       // (a template drops them) and kept after the stylesheet, so they still win ties, as they did in the old pages.
       const styleBlocks: string[] = []
       const template = markupOf(props.markup).replace(/<style>([\s\S]*?)<\/style>/g, (_, css: string) => (styleBlocks.push(css), ''))
-      root.innerHTML = `<style>${[styles, ...styleBlocks].join('\n')}</style><div class="cp-screen${embedded}"></div>`
+      root.innerHTML = `<style>${[styles, ...styleBlocks].join('\n')}</style><div class="cp-screen"></div>`
       // A screen with overlays and states (ADR 0036) is one page: the template reads `state` and `open` and sets them
       // from its buttons (`@click="open = 'share'"`); the story only chooses where it starts.
       const app = createApp({ components: mobileComponents, template, setup: () => ({ state: ref(props.state), open: ref(props.open) }) })

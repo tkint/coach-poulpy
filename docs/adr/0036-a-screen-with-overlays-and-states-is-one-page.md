@@ -5,7 +5,7 @@ date: 2026-12-03
 
 # A screen with overlays and states is one page
 
-A phone screen mockup that has sheets, dialogs, menus or states draws the screen once, in one markup file. Its overlays and states are switched inside that page, so a tap opens the share sheet on the recap in the workshop, and a change to the screen reaches every state at once ([#353](https://github.com/tkint/coach-poulpy/issues/353)). This refines [ADR 0029](./0029-mockups-are-stories-in-the-component-workshop.md) and replaces the `?embedded` stopgap of [#350](https://github.com/tkint/coach-poulpy/issues/350) as the way to show a sheet over its screen.
+A phone screen mockup that has sheets, dialogs, menus or states draws the screen once, in one markup file. Its overlays and states are switched inside that page, so a tap opens the share sheet on the recap in the workshop, and a change to the screen reaches every state at once ([#353](https://github.com/tkint/coach-poulpy/issues/353)). This refines [ADR 0029](./0029-mockups-are-stories-in-the-component-workshop.md) and replaced the `?embedded` stopgap of [#350](https://github.com/tkint/coach-poulpy/issues/350), which framed a screen behind each sheet. The stopgap is gone: the nine overlay mockups that used it moved into their screens' pages.
 
 [ADR 0016](./0016-mockups-are-plain-html-in-the-repo.md), which this issue named, is already superseded: mockups are stories now, not files under `design/mockups/`, and `design/check-mockups.mjs` is gone. The accessibility check on every story and the story's `play` function took its place.
 
@@ -22,10 +22,11 @@ A phone screen mockup that has sheets, dialogs, menus or states draws the screen
 - **Overlays in the same page, driven by Vue state.** The template compiler is already there and a mockup's buttons are real `<button>`s, so nothing new is shipped. Rejected: `:target` (it does not cross the shadow root a screen is drawn in, and it changes the workshop's URL), `<dialog>` (the native top layer escapes the phone frame), and a shared script of `data-*` attributes (a second language for what Vue directives already say).
 - **States share one file when they are one screen.** The half and full recap, and the screen with and without a sheet, are one file. A state that changes most of the page (an empty or an error screen) stays its own file, because a `v-if` over the whole screen only hides the difference. The workshop lists every state as a story under the screen's title, so no separate index is needed.
 - **Checks.** Every story is already axe-checked and run in Chromium. A page with overlays has a `play` function that opens and closes each one. The old check's rules stay story rules: real elements, `data-component`, tokens only.
-- **Migration is several PRs, by area.** The pilot is the session recap, with its share sheet and delete dialog, as a `draft` story. Once the owner agrees it, a PR per area (workout page, session recap, the other sheets and dialogs) moves each overlay into its base screen's file and deletes the old overlay files. The `?embedded` frame stays only until the last overlay moves: the `CLEANUP` comment in `screens.css` marks it.
+- **Migration.** The owner agreed the session recap pilot, and the other overlay mockups moved in one PR: the workout page's menu, export sheet, delete dialog, plan sheet and exercise sheet into its page, and the free walk's menu into its recap. The `?embedded` frame and its CSS are removed.
 
 ## Consequences
 
-- A new mockup with an overlay is written in the pattern from the start; the nine overlay mockups that still frame their base screen with `?embedded` are migrated in the follow-up PRs.
-- The recap pilot is tagged `draft`. Agreeing it replaces the five recap stories, `session-share` and `session-delete` with its stories.
+- A new mockup with an overlay is written in the pattern from the start.
+- A state that changes most of the page stays its own file: the workout page with a pain or with its plan card is separate from the half and full pages.
+- The delete dialogs' button follows its Cancel neighbour's shape (rounded square), not the pill it had.
 - The Screens page and the area rules say how to write a screen with overlays.

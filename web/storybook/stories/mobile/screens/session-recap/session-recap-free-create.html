@@ -98,6 +98,14 @@
   <MobileIconButton icon="chevron-left" :icon-size="22" filled floating="start" aria-label="Back" />
   <div class="floating-group">
     <MobileIconButton icon="share-2" filled aria-label="Share this session" />
-    <MobileIconButton icon="ellipsis-vertical" filled aria-label="More options" aria-haspopup="menu" />
+    <MobileIconButton icon="ellipsis-vertical" filled aria-label="More options" aria-haspopup="menu" @click="open = 'menu'" />
   </div>
+  <template v-if="open === 'menu'">
+    <div class="scrim" aria-hidden="true" style="background: transparent;" @click="open = ''"></div>
+  <div class="popover-menu popover-menu--top" role="menu" aria-label="More options" data-component="popover-menu">
+      <button type="button" role="menuitem" @click="open = ''"><MobileIcon name="plus" :size="22" />Create a workout</button>
+      <hr>
+      <button type="button" class="danger" role="menuitem" @click="open = ''"><MobileIcon name="trash" :size="22" />Delete</button>
+    </div>
+  </template>
 </main>
