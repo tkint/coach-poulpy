@@ -24,17 +24,23 @@ flowchart TD
     workout["Workout<br/>format and version"]
     parts["Parts<br/>warm-up · work · cool down"]
     steps["Steps<br/>exercise · group · rest"]
-    compiler["Timeline compiler"]
     timeline["Timeline<br/>flat run of Work and Rest Phases"]
-    session["Session<br/>engine state machine"]
-    events["Session events<br/>append-only log"]
-    state["Session state"]
-    ui["App renders state"]
 
-    workout --> parts --> steps --> compiler --> timeline --> session
+    workout --> parts --> steps
+    steps -->|"timeline compiler"| timeline
+```
+
+The engine then runs the timeline as a session. The session never changes in place: it appends events to a log, and its state is always folded from that log, which is how a killed app resumes.
+
+```mermaid
+flowchart LR
+    session(("Session<br/>engine"))
+    events[("Session events<br/>append-only log")]
+    ui["App<br/>renders the state"]
+
     session -->|appends| events
-    events -->|folded into| session
-    session --> state --> ui
+    events -->|folded into state| session
+    session -->|state| ui
 ```
 
 How a step finishes comes from its target alone: a time or a hold runs a timer; reps, a distance (unless a treadmill reports it) or "until button press" wait for a tap.
@@ -48,46 +54,59 @@ The shared engine runs on each platform ([ADR 0002](./adr/0002-one-kotlin-multip
 <details>
 <summary>Module graph</summary>
 
-Solid arrows are module dependencies in the current Gradle build; dashed arrows show build-time text generation.
+Arrows are module dependencies in the current Gradle build. `tools/i18n` is not drawn: it generates text for `catalog` and `shared` at build time.
+
+First, what the apps pull in through `shared`:
 
 ```mermaid
-flowchart TD
+flowchart LR
     android["app-android<br/>Compose"]
     ios["app-ios<br/>SwiftUI"]
     shared["shared<br/>view models · iOS framework"]
-    model["core/model<br/>domain types"]
     engine["core/engine<br/>timeline · Session"]
-    catalog["catalog<br/>exercise rules"]
     local["data/local<br/>SQLite · repositories"]
     remote["data/remote<br/>account API over HTTP"]
+    catalog["catalog<br/>exercise rules"]
     ftms["device/ftms<br/>FTMS decoding"]
     treadmill["types/treadmill<br/>treadmill logic"]
-    stats["core/stats<br/>session metrics"]
-    fit["export/fit<br/>FIT encoder"]
-    i18n["tools/i18n<br/>build-time text"]
-    server["server<br/>http4k · JVM"]
+    model["core/model<br/>domain types"]
 
     android --> shared
     ios --> shared
-    shared --> model
     shared --> engine
-    shared --> catalog
     shared --> local
     shared --> remote
+    shared --> catalog
     shared --> ftms
     shared --> treadmill
-    remote --> model
+    shared --> model
+```
+
+Then how the libraries and the server depend on each other. Everything rests on `core/model`:
+
+```mermaid
+flowchart LR
+    model["core/model<br/>domain types"]
+    engine["core/engine"]
+    stats["core/stats"]
+    local["data/local"]
+    treadmill["types/treadmill"]
+    catalog["catalog"]
+    remote["data/remote"]
+    ftms["device/ftms"]
+    fit["export/fit"]
+    server["server<br/>http4k · JVM"]
+
     engine --> model
+    catalog --> model
+    remote --> model
+    ftms --> model
+    fit --> model
+    server --> model
     stats --> engine
+    treadmill --> engine
     local --> stats
     local --> engine
-    catalog --> model
-    ftms --> model
-    treadmill --> engine
-    fit --> model
-    i18n -. generates .-> catalog
-    i18n -. generates .-> shared
-    server --> model
 ```
 
 </details>
@@ -145,20 +164,16 @@ Each session is migrated in one transaction, once, and a session with a plan is 
 ## Devices
 
 ```mermaid
-flowchart TD
+flowchart LR
     source["Metric source<br/>FTMS treadmill in v1"]
-    samples["Timestamped samples<br/>speed · incline · distance · heart rate · cadence"]
-    events["Session events<br/>Sample"]
-    session["Session<br/>state machine"]
-    state["Session state"]
-    note["Samples are recorded;<br/>they do not advance a Phase"]
+    samples["Timestamped samples<br/>speed · incline · distance<br/>heart rate · cadence"]
+    events[("Session events<br/>Sample")]
 
     source -->|streams| samples
     samples -->|recorded as| events
-    events -->|folded with other events| session
-    session --> state
-    note -.-> session
 ```
+
+Samples are recorded beside the session's other events and never advance a Phase.
 
 Treadmills are read-only metric sources in v1 ([ADR 0010](./adr/0010-treadmills-are-read-only-metric-sources.md)).
 

@@ -37,18 +37,20 @@ Account › Signed-in devices lists every phone and browser signed in, this phon
 ## The phone and the account
 
 ```mermaid
-flowchart TD
-    guest(["Guest on phone"])
-    pending["Account created<br/>email not confirmed<br/>phone remains a guest"]
-    signedUp["Email confirmed<br/>phone signs in and syncs"]
-    merged["Existing account<br/>guest data joins account"]
-    cleared(["Signed out<br/>empty guest"])
+stateDiagram-v2
+    direction TB
+    [*] --> Guest
+    Guest --> Waiting: sign up
+    Waiting --> SignedIn: open the confirmation link
+    Guest --> SignedIn: sign in to an existing account
+    SignedIn --> Guest: sign out (phone cleared)
 
-    guest -->|sign up| pending
-    pending -->|open confirmation link| signedUp
-    guest -->|sign in to existing account| merged
-    signedUp -->|sign out| cleared
-    merged -->|sign out| cleared
+    Guest: Guest
+    Guest: data on the phone only
+    Waiting: Waiting for the email
+    Waiting: still a guest, nothing uploaded
+    SignedIn: Signed in
+    SignedIn: syncs with the account
 ```
 
 - **Signing in on a phone with guest data merges it into the account.** Nothing is lost or overwritten.

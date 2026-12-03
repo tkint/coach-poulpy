@@ -8,28 +8,27 @@ Every request under `/api/v1` passes one filter that finds its **caller** ([ADR 
 
 ```mermaid
 flowchart TD
-    request(["Incoming API request"])
-    header{"Credential supplied?"}
-    anonymous["Anonymous caller"]
-    authenticator["Select authenticator<br/>from token prefix"]
-    signed["Signed caller<br/>account · client · scopes"]
-    denied(["401 Unauthorized"])
-    route{"Route access policy"}
-    public["Public route"]
-    scope{"Required scope present?"}
-    forbidden(["403 Forbidden"])
-    response["Run route with caller identity"]
+    request(["API request"])
+    cred{"Credential?"}
+    auth["Authenticator<br/>chosen by token prefix"]
+    caller["Caller<br/>anonymous or signed"]
+    policy{"Route policy"}
+    scope{"Scope held?"}
+    run(["Run the route"])
+    e401(["401 Unauthorized"])
+    e403(["403 Forbidden"])
 
-    request --> header
-    header -->|No bearer token or session cookie| anonymous --> route
-    header -->|Bearer cp_at_… or website session cookie| authenticator
-    header -->|Malformed / unsupported| denied
-    authenticator -->|Valid| signed --> route
-    authenticator -->|Invalid / expired| denied
-    route -->|Public| public --> response
-    route -->|Requires scopes| scope
-    scope -->|Yes| response
-    scope -->|No| forbidden
+    request --> cred
+    cred -->|none| caller
+    cred -->|token or cookie| auth
+    cred -->|malformed| e401
+    auth -->|valid| caller
+    auth -->|invalid or expired| e401
+    caller --> policy
+    policy -->|Public| run
+    policy -->|requires scopes| scope
+    scope -->|yes| run
+    scope -->|no| e403
 ```
 
 - **A bad credential is never treated as no credential.** An unknown prefix, an expired token or a `Basic` header is a 401, even on a public route.
@@ -55,71 +54,71 @@ sequenceDiagram
     actor Person
     participant App as Mobile app
     participant API as Account API
-    participant DB as Postgres
     participant Mail as SMTP provider
-    participant Browser as Browser / email link
+    participant Browser as Browser
 
-    Person->>App: Submit email, password and health-data consent
-    App->>App: Generate pending key; keep pending credentials securely
-    App->>API: POST /api/v1/accounts (pendingKey)
-    API->>DB: Create unconfirmed account and confirmation watch
-    API->>Mail: Send /confirm-email#token link
-    API-->>App: 202 Accepted (same for existing addresses)
-    App->>API: POST /api/v1/accounts/confirmation-status
-    API-->>App: confirmed = false
-    App->>API: GET /api/v1/accounts/confirmation-events (Pending-Key header)
-    Person->>Browser: Open confirmation email link
+    Person->>App: Email, password, consent
+    App->>API: POST /api/v1/accounts (pending key)
+    API->>Mail: Send confirmation link
+    API-->>App: 202, the same for every address
+    App->>API: GET /api/v1/accounts/confirmation-events
+    Person->>Browser: Open the link
     Browser->>API: POST /api/v1/accounts/confirm (token)
-    API->>DB: Consume one-time token; mark email confirmed
-    API-->>Browser: 204 No Content
-    API-->>App: confirmed event on matching SSE stream
-    App->>API: POST /api/v1/accounts/confirmation-status (after event / reconnect)
-    API-->>App: confirmed = true
+    API-->>Browser: 204
+    API-->>App: confirmed event
     App->>API: POST /oauth/token (password grant)
-    API->>DB: Verify confirmed account and password
-    API-->>App: Access + refresh tokens
-    App->>App: Store tokens in Keychain / Android Keystore
-    App->>API: GET /api/v1/sync/pull, then POST /api/v1/sync/push
-    API-->>App: Account data and accepted guest data
+    API-->>App: Access and refresh tokens
+    App->>API: Sync pull, then push
 ```
+
+The app keeps the pending credentials and the tokens in the Keychain or the Android Keystore. After an event or a reconnect it checks `POST /api/v1/accounts/confirmation-status` before it signs in.
 
 </details>
 
 <details>
-<summary>Sign-in and token refresh on the phone</summary>
+<summary>Sign-in on the phone</summary>
 
 ```mermaid
 sequenceDiagram
-    autonumber
     actor Person
     participant App as Mobile app
     participant API as OAuth / account API
-    participant DB as Postgres
 
-    Person->>App: Enter email and password
-    App->>API: POST /oauth/token (grant_type=password, device_name)
-    API->>DB: Verify password and confirmed email
-    alt Credentials valid and email confirmed
-        API-->>App: 200 access token (15 min) + refresh token
-        App->>App: Store tokens in Keychain / Android Keystore
-        opt Phone contains guest data
-            App->>API: GET /sync/pull
-            API-->>App: Account changes
-            App->>API: POST /sync/push (local outbox)
-            API-->>App: 200; guest data joins account
+    Person->>App: Email and password
+    App->>API: POST /oauth/token (password, device_name)
+    alt valid and confirmed
+        API-->>App: Access token (15 min) and refresh token
+        opt guest data on the phone
+            App->>API: Sync pull, then push
+            API-->>App: Guest data joins the account
         end
-        opt Access token expires soon or request gets 401
-            App->>API: POST /oauth/token (grant_type=refresh_token)
-            API->>DB: Consume current refresh token
-            API-->>App: New access + refresh token pair
-            App->>App: Replace stored token pair
-        end
-    else Wrong password, unknown account or unconfirmed email
+    else wrong password, unknown or unconfirmed
         API-->>App: 400 invalid_grant (same refusal)
-    else Five failed attempts in 15 minutes
+    else five failures in 15 minutes
         API-->>App: 429 with Retry-After
     end
 ```
+
+Tokens go in the Keychain or the Android Keystore.
+
+</details>
+
+<details>
+<summary>Token refresh on the phone</summary>
+
+```mermaid
+sequenceDiagram
+    participant App as Mobile app
+    participant API as OAuth / account API
+
+    App->>API: Request with an expiring access token
+    API-->>App: 401
+    App->>API: POST /oauth/token (refresh_token)
+    API-->>App: New access and refresh tokens
+    App->>API: Retry the request
+```
+
+The old refresh token is spent. Presenting it again signs the device out.
 
 </details>
 
@@ -128,25 +127,22 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    autonumber
     actor Person
     participant App as Mobile app
     participant API as Account API
-    participant DB as Postgres
     participant Mail as SMTP provider
-    participant Link as Browser or app link handler
+    participant Link as Browser or app link
 
-    Person->>App: Request password reset for email
+    Person->>App: Ask for a reset
     App->>API: POST /api/v1/password-resets
-    API->>DB: Find confirmed account; enforce 3 links/hour
-    API->>Mail: Send /reset-password#token (only if eligible)
-    API-->>App: 202 Accepted for every address
-    Person->>Link: Open reset link and enter new password
+    API->>Mail: Reset link, only if the account is eligible
+    API-->>App: 202, the same for every address
+    Person->>Link: Open the link, choose a new password
     Link->>API: POST /api/v1/password-resets/confirm (token, password)
-    API->>DB: Consume one-hour token; update password; revoke all device tokens
-    API-->>Link: 204 No Content
-    Note over App,API: All existing sessions are revoked; each client signs out when refresh is refused
+    API-->>Link: 204, every device signed out
 ```
+
+Each client notices when its next refresh is refused and signs out.
 
 </details>
 
@@ -155,36 +151,28 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    autonumber
     actor Admin
     participant Browser as Browser
     participant API as Account API
-    participant DB as Postgres
 
-    Admin->>Browser: Enter email and password
-    Browser->>API: POST /api/v1/web/session (Origin + credentials)
-    API->>API: Check allowed website Origin
-    API->>DB: Verify password and confirmed email
-    alt Valid credentials
-        API-->>Browser: 204 + Secure, HttpOnly, SameSite=Strict cookies
-        Browser->>API: GET /api/v1/me (cookies sent automatically)
-        API-->>Browser: Account identity and role
-        Browser->>Browser: Admin UI checks role
-        opt Not an admin
+    Admin->>Browser: Email and password
+    Browser->>API: POST /api/v1/web/session (Origin, credentials)
+    alt valid and confirmed
+        API-->>Browser: 204 and Secure, HttpOnly, SameSite=Strict cookies
+        Browser->>API: GET /api/v1/me
+        API-->>Browser: Identity and role
+        opt not an admin
             Browser->>API: DELETE /api/v1/web/session
-            API-->>Browser: 204 + clear cookies
+            API-->>Browser: 204, cookies cleared
         end
-        opt Access cookie expires or API returns 401
-            Browser->>API: POST /api/v1/web/session/refresh (refresh cookie)
-            API-->>Browser: 204 + rotated cookie pair
-            Browser->>API: Retry original request
-        end
-    else Wrong credentials or unconfirmed email
+    else wrong credentials or unconfirmed
         API-->>Browser: 400 refusal
-    else Too many failed attempts
-        API-->>Browser: 429 + Retry-After
+    else too many failures
+        API-->>Browser: 429 with Retry-After
     end
 ```
+
+When the access cookie expires or the API answers 401, the browser calls `POST /api/v1/web/session/refresh` with the refresh cookie, gets a rotated pair and retries the request. The server checks that the `Origin` is an allowed website.
 
 </details>
 
