@@ -213,7 +213,7 @@ private fun StatCards(state: YouState) {
             StatBlock.SESSIONS_AND_TIME -> cards.add { modifier ->
                 val stats = state.stats
                 val line = listOfNotNull(
-                    stringResource(R.string.history_minutes, stats.activeMinutes),
+                    activeTime(stats.activeSeconds),
                     stats.distanceMeters.takeIf { it > 0 }?.let { distance(it, 1) },
                 ).joinToString(" · ")
                 StatCard(stringResource(R.string.you_sessions), "${stats.sessions}", line, highlighted = true, modifier = modifier)

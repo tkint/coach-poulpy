@@ -34,7 +34,7 @@ class YouModelTest {
     fun sevenDaysCountTodayAndTheSixBefore() {
         val stats = PeriodStats.of(rows, StatsPeriod.DAYS_7, now, zone)
         assertEquals(2, stats.sessions)
-        assertEquals(60, stats.activeMinutes)
+        assertEquals(60 * 60L, stats.activeSeconds)
         assertEquals(3000.0, stats.distanceMeters)
     }
 
@@ -42,7 +42,7 @@ class YouModelTest {
     fun thirtyDaysStopTheDayBeforeTheThirtiethDayAgo() {
         val stats = PeriodStats.of(rows, StatsPeriod.DAYS_30, now, zone)
         assertEquals(4, stats.sessions)
-        assertEquals(170, stats.activeMinutes)
+        assertEquals(170 * 60L, stats.activeSeconds)
         assertEquals(5200.0, stats.longestRunMeters)
     }
 
@@ -119,10 +119,10 @@ class YouModelTest {
         val bars = PeriodBars.of(rows, StatsPeriod.DAYS_7, now, zone)
         assertEquals(BarUnit.DAY, bars.unit)
         assertEquals(7, bars.bars.size)
-        assertEquals(40, bars.bars.first().activeMinutes)
-        assertEquals(20, bars.bars.last().activeMinutes)
+        assertEquals(40 * 60L, bars.bars.first().activeSeconds)
+        assertEquals(20 * 60L, bars.bars.last().activeSeconds)
         assertEquals(3000.0, bars.bars.last().distanceMeters)
-        assertEquals(0, bars.bars[1].activeMinutes)
+        assertEquals(0L, bars.bars[1].activeSeconds)
     }
 
     @Test
@@ -131,7 +131,7 @@ class YouModelTest {
         assertEquals(BarUnit.WEEK, bars.unit)
         assertEquals(5, bars.bars.size)
         // Weeks start 21 Sep, 28 Sep, 5 Oct, 12 Oct and 19 Oct: 60 + 70 min, none, none, 40 + 50 min, today's 20 min.
-        assertEquals(listOf(130, 0, 0, 90, 20), bars.bars.map { it.activeMinutes })
+        assertEquals(listOf(130L, 0L, 0L, 90L, 20L), bars.bars.map { it.activeSeconds / 60 })
         assertEquals(LocalDate.parse("2026-10-19").atStartOfDayIn(zone).toEpochMilliseconds(), bars.bars.last().startMillis)
     }
 
@@ -142,7 +142,7 @@ class YouModelTest {
         assertEquals(12, bars.bars.size)
         assertEquals(LocalDate.parse("2025-11-01").atStartOfDayIn(zone).toEpochMilliseconds(), bars.bars.first().startMillis)
         // October 2026: today 20 + 40 + 50.
-        assertEquals(110, bars.bars.last().activeMinutes)
+        assertEquals(110 * 60L, bars.bars.last().activeSeconds)
         assertEquals(8200.0, bars.bars.last().distanceMeters)
     }
 
@@ -151,33 +151,33 @@ class YouModelTest {
         val bars = PeriodBars.of(rows, StatsPeriod.ALL_TIME, now, zone)
         assertEquals(BarUnit.YEAR, bars.unit)
         assertEquals(2, bars.bars.size)
-        assertEquals(25, bars.bars.first().activeMinutes)
-        assertEquals(240, bars.bars.last().activeMinutes)
+        assertEquals(25 * 60L, bars.bars.first().activeSeconds)
+        assertEquals(240 * 60L, bars.bars.last().activeSeconds)
     }
 
     @Test
     fun withoutSessionsAllTimeDrawsOneEmptyBarForThisYear() {
         val bars = PeriodBars.of(emptyList(), StatsPeriod.ALL_TIME, now, zone)
-        assertEquals(listOf(0), bars.bars.map { it.activeMinutes })
+        assertEquals(listOf(0L), bars.bars.map { it.activeSeconds })
     }
 
     @Test
     fun aSessionInTheFutureIsNotDrawn() {
         val bars = PeriodBars.of(listOf(row("later", "2026-10-25")), StatsPeriod.DAYS_7, now, zone)
-        assertEquals(0, bars.bars.sumOf { it.activeMinutes })
+        assertEquals(0L, bars.bars.sumOf { it.activeSeconds })
     }
 
     @Test
-    fun theShortestSessionStillCountsAsAMinute() {
-        val seconds = row("blink", "2026-10-24", minutes = 0).copy(activeSeconds = 4)
-        assertEquals(1, PeriodStats.of(listOf(seconds), StatsPeriod.DAYS_7, now, zone).activeMinutes)
-        val bar = PeriodBars.of(listOf(seconds), StatsPeriod.DAYS_7, now, zone).bars.last()
+    fun theShortestSessionKeepsItsSeconds() {
+        val blink = row("blink", "2026-10-24", minutes = 0).copy(activeSeconds = 4)
+        assertEquals(4L, PeriodStats.of(listOf(blink), StatsPeriod.DAYS_7, now, zone).activeSeconds)
+        val bar = PeriodBars.of(listOf(blink), StatsPeriod.DAYS_7, now, zone).bars.last()
         assertEquals(1, bar.sessions)
-        assertEquals(1, bar.activeMinutes)
+        assertEquals(4L, bar.activeSeconds)
     }
 
     @Test
-    fun noActivityIsZeroMinutes() {
-        assertEquals(0, PeriodBars.of(emptyList(), StatsPeriod.DAYS_7, now, zone).bars.last().activeMinutes)
+    fun noActivityIsZeroSeconds() {
+        assertEquals(0L, PeriodBars.of(emptyList(), StatsPeriod.DAYS_7, now, zone).bars.last().activeSeconds)
     }
 }

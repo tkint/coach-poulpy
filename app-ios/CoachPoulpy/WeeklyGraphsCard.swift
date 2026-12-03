@@ -30,10 +30,10 @@ struct WeeklyGraphsCard: View {
         let unitName = Units.shared.distance(meters: 1000, system: units, decimals: 1).unit
         return VStack(alignment: .leading, spacing: 14) {
             chart(
-                title: L("you.graphsMinutes\(suffix)"),
+                title: L("you.graphsTime\(suffix)"),
                 items: items, labels: labels,
-                value: { Double($0.activeMinutes) },
-                text: { String(Int($0)) },
+                value: { Double($0.activeSeconds) },
+                text: { compactTime(Int64($0)) },
                 current: PoulpyColor.primary, past: GraphColor.minutesPast, height: 76
             )
             chart(
@@ -166,6 +166,22 @@ private func monthYear(_ millis: Int64) -> String { date(millis).formatted(.date
 
 /// "2026".
 private func yearOf(_ millis: Int64) -> String { date(millis).formatted(.dateTime.year()) }
+
+/// An active time to the second, such as "4 s", "12 min 30 s" or "1 h 5 min": every unit that is not zero.
+func activeTime(_ seconds: Int64) -> String {
+    var parts: [String] = []
+    if seconds / 3600 > 0 { parts.append(L("you.timeHours %lld", seconds / 3600)) }
+    if seconds % 3600 / 60 > 0 { parts.append(L("history.minutes %lld", seconds % 3600 / 60)) }
+    if seconds % 60 > 0 { parts.append(L("you.timeSeconds %lld", seconds % 60)) }
+    return parts.isEmpty ? L("you.timeSeconds %lld", Int64(0)) : parts.joined(separator: " ")
+}
+
+/// The same to the second, short enough for a bar: "4 s", then "12:30", then "1:05:03".
+private func compactTime(_ seconds: Int64) -> String {
+    if seconds < 60 { return L("you.timeSeconds %lld", seconds) }
+    if seconds < 3600 { return String(format: "%lld:%02lld", seconds / 60, seconds % 60) }
+    return String(format: "%lld:%02lld:%02lld", seconds / 3600, seconds % 3600 / 60, seconds % 60)
+}
 
 /// A localized string with printf-style arguments, as in Localizable.strings.
 private func L(_ key: String, _ args: CVarArg...) -> String {

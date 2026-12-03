@@ -44,7 +44,7 @@ data class StatBlockChoice(val block: StatBlock, val shown: Boolean)
 /** What the sessions of one period add up to. A session counts on the day it started. */
 data class PeriodStats(
     val sessions: Int,
-    val activeMinutes: Int,
+    val activeSeconds: Long,
     val distanceMeters: Double,
     /** The longest distance of one session in the period, and when it started; null without any. */
     val longestRunMeters: Double?,
@@ -69,7 +69,7 @@ data class PeriodStats(
             val longest = inPeriod.filter { (it.distanceMeters ?: 0.0) > 0 }.maxByOrNull { it.distanceMeters!! }
             return PeriodStats(
                 sessions = inPeriod.size,
-                activeMinutes = minutesOf(inPeriod.sumOf { it.activeSeconds }),
+                activeSeconds = inPeriod.sumOf { it.activeSeconds },
                 distanceMeters = inPeriod.sumOf { it.distanceMeters ?: 0.0 },
                 longestRunMeters = longest?.distanceMeters,
                 longestRunMillis = longest?.startedAtMillis,
@@ -81,16 +81,8 @@ data class PeriodStats(
 /** What one bar of the Weekly graphs covers. */
 enum class BarUnit { DAY, WEEK, MONTH, YEAR }
 
-/**
- * Minutes for [seconds] of activity: rounded to the nearest minute, but never 0 when there was any activity, so the
- * shortest session still counts.
- */
-internal fun minutesOf(seconds: Long): Int = if (seconds <= 0) 0 else maxOf(1L, (seconds + 30) / 60).toInt()
-
 /** One bar: the sessions that started in the day, week (Monday first), month or year that begins at [startMillis], local time. */
-data class ChartBar(val startMillis: Long, val sessions: Int, val activeSeconds: Long, val distanceMeters: Double) {
-    val activeMinutes: Int get() = minutesOf(activeSeconds)
-}
+data class ChartBar(val startMillis: Long, val sessions: Int, val activeSeconds: Long, val distanceMeters: Double)
 
 /**
  * The bars of the Weekly graphs, oldest first; the last one is the current day, week, month or year.
@@ -153,7 +145,7 @@ data class WeightNow(val kilograms: Double, val daysAgo: Int)
 data class YouState(
     val loaded: Boolean = false,
     val period: StatsPeriod = StatsPeriod.DAYS_30,
-    val stats: PeriodStats = PeriodStats(0, 0, 0.0, null, null),
+    val stats: PeriodStats = PeriodStats(0, 0L, 0.0, null, null),
     /** The Weekly graphs' bars for the period. */
     val bars: PeriodBars = PeriodBars.EMPTY,
     val weight: WeightNow? = null,

@@ -159,7 +159,7 @@ struct YouView: View {
         for choice in state.blocks where choice.shown {
             if choice.block == StatBlock.sessionsAndTime {
                 let stats = state.stats
-                var parts = [L("history.minutes %lld", Int64(stats.activeMinutes))]
+                var parts = [activeTime(stats.activeSeconds)]
                 if stats.distanceMeters > 0 { parts.append(Units.shared.distance(meters: stats.distanceMeters, system: units, decimals: 1).text) }
                 list.append(Card(id: "sessions", label: L("you.sessions"), value: "\(stats.sessions)", line: parts.joined(separator: " · "), highlighted: true))
             } else if choice.block == StatBlock.weeklyGraphs {

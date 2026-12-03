@@ -1,5 +1,6 @@
 package ch.coachpoulpy.android.ui
 
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +63,7 @@ internal fun WeeklyGraphsCard(bars: PeriodBars, modifier: Modifier = Modifier) {
         WeeklyGraphsEmpty(modifier)
         return
     }
+    val context = LocalContext.current
     val unitName = Units.distance(1000.0, units).unit
     val labels = bars.bars.map { barLabel(bars.unit, it) }
     var infoOpen by remember { mutableStateOf(false) }
@@ -76,8 +79,8 @@ internal fun WeeklyGraphsCard(bars: PeriodBars, modifier: Modifier = Modifier) {
                     title = stringResource(minutesTitle(bars.unit)),
                     bars = bars.bars,
                     labels = labels,
-                    value = { it.activeMinutes.toDouble() },
-                    text = { it.toInt().toString() },
+                    value = { it.activeSeconds.toDouble() },
+                    text = { compactTime(context, it.toLong()) },
                     current = colors.primary,
                     past = if (dark) PoulpyPalette.Lagoon800 else PoulpyPalette.Lagoon300,
                     barHeight = 76,
@@ -174,11 +177,32 @@ private fun BarChart(
     }
 }
 
+/** An active time to the second, such as "4 s", "12 min 30 s" or "1 h 5 min": every unit that is not zero. */
+@Composable
+internal fun activeTime(seconds: Long): String {
+    val context = LocalContext.current
+    val parts = listOf(
+        seconds / 3600 to R.string.you_timeHours,
+        seconds % 3600 / 60 to R.string.history_minutes,
+        seconds % 60 to R.string.you_timeSeconds,
+    ).filter { (value, _) -> value > 0 }.map { (value, id) -> context.getString(id, value) }
+    return parts.joinToString(" ").ifEmpty { context.getString(R.string.you_timeSeconds, 0L) }
+}
+
+/** The same to the second, short enough for a bar: "4 s", then "12:30", then "1:05:03". */
+private fun compactTime(context: Context, seconds: Long): String {
+    return when {
+        seconds < 60 -> context.getString(R.string.you_timeSeconds, seconds)
+        seconds < 3600 -> String.format(Locale.getDefault(), "%d:%02d", seconds / 60, seconds % 60)
+        else -> String.format(Locale.getDefault(), "%d:%02d:%02d", seconds / 3600, seconds % 3600 / 60, seconds % 60)
+    }
+}
+
 private fun minutesTitle(unit: BarUnit): Int = when (unit) {
-    BarUnit.DAY -> R.string.you_graphsMinutesDay
-    BarUnit.WEEK -> R.string.you_graphsMinutesWeek
-    BarUnit.MONTH -> R.string.you_graphsMinutesMonth
-    BarUnit.YEAR -> R.string.you_graphsMinutesYear
+    BarUnit.DAY -> R.string.you_graphsTimeDay
+    BarUnit.WEEK -> R.string.you_graphsTimeWeek
+    BarUnit.MONTH -> R.string.you_graphsTimeMonth
+    BarUnit.YEAR -> R.string.you_graphsTimeYear
 }
 
 private fun distanceTitle(unit: BarUnit): Int = when (unit) {
