@@ -7,6 +7,7 @@ import screenWG7days from './you-weekly-graphs-7-days.html?raw'
 import screenWGYear from './you-weekly-graphs-year.html?raw'
 import screenWGAllTime from './you-weekly-graphs-all-time.html?raw'
 import screenWGEmpty from './you-weekly-graphs-empty.html?raw'
+import screenWGNoDistance from './you-weekly-graphs-no-distance.html?raw'
 import screenWGInfo from './you-weekly-graphs-info.html?raw'
 import screenYouEditStatistics from './you-edit-statistics.html?raw'
 
@@ -25,7 +26,7 @@ export const YouGuest: Story = { name: 'You, guest', ...screen(screenYouGuest) }
 export const YouPending: Story = { name: 'You, confirm your email', ...screen(screenYouPending) }
 /** You · signed in, with Weekly graphs for 30 days: minutes and distance for the last 5 weeks, the current week in the strong colour; the info button at the card's top right holds the notes. */
 export const YouSignedIn: Story = { name: 'You, signed in', ...screen(screenYouSignedIn) }
-/** You · Weekly graphs, 7 days: daily bars. */
+/** You · Weekly graphs, 7 days: one card per chart, each with its own scale; a bar per day. */
 export const YouWeeklyGraphs7days: Story = {
   name: 'Weekly graphs, 7 days',
   ...screen(screenWG7days),
@@ -50,6 +51,13 @@ export const YouWeeklyGraphsAllTime: Story = {
 export const YouWeeklyGraphsEmpty: Story = {
   name: 'Weekly graphs, Empty',
   ...screen(screenWGEmpty),
+  tags: ['!autodocs', 'agreed'],
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, 30 days with no distance: the distance card says so instead of drawing empty bars. */
+export const YouWeeklyGraphsNoDistance: Story = {
+  name: 'Weekly graphs, no distance',
+  ...screen(screenWGNoDistance),
   tags: ['!autodocs', 'agreed'],
   parameters: { mockup: { issue: 552 } },
 }
