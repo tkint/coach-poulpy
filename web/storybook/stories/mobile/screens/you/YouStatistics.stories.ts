@@ -13,6 +13,7 @@ import screenWGOneChart from './you-weekly-graphs-one-chart.html?raw'
 import screenWGSteps from './you-weekly-graphs-steps.html?raw'
 import screenWGMore from './you-weekly-graphs-more.html?raw'
 import screenWGSpeed from './you-weekly-graphs-speed.html?raw'
+import screenWGInfo from './you-weekly-graphs-info.html?raw'
 import screenYouEditStatistics from './you-edit-statistics.html?raw'
 
 // You is one scrolling page: the profile card with its badge, then Statistics. The cog opens Settings.
@@ -93,6 +94,13 @@ export const YouWeeklyGraphsSpeed: Story = {
   name: 'Weekly graphs, Average speed',
   tags: ['!autodocs', 'draft'],
   ...screen(screenWGSpeed),
+  parameters: { mockup: { issue: 552 } },
+}
+/** You · Weekly graphs, the info button open: the notes about the charts (week range, data source) live here, not on the card. Draft for #552. */
+export const YouWeeklyGraphsInfo: Story = {
+  name: 'Weekly graphs, info open',
+  tags: ['!autodocs', 'draft'],
+  ...screen(screenWGInfo),
   parameters: { mockup: { issue: 552 } },
 }
 /** Edit statistics · with the Weekly graphs block, after Sessions and time. Draft for #552. */
