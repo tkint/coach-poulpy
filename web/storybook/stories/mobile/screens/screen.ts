@@ -15,7 +15,12 @@ const withTheme = (html: string) => html.replace(/(src="iframe\.html\?[^"]*)"/g,
 const markupOf = (html: string) => withTheme(html).replace(/(?:\.\.\/)+poulpy\/(\w+)\.svg/g, (path, name: string) => (poulpyDrawings as Record<string, string>)[name] ?? path)
 
 export const Screen = defineComponent({
-  props: { markup: { type: String, required: true }, reorder: Boolean },
+  props: {
+    markup: { type: String, required: true },
+    reorder: Boolean,
+    state: { type: String, default: '' },
+    open: { type: String, default: '' },
+  },
   setup(props) {
     const host = ref<HTMLElement>()
     onMounted(() => {
@@ -27,7 +32,9 @@ export const Screen = defineComponent({
       const styleBlocks: string[] = []
       const template = markupOf(props.markup).replace(/<style>([\s\S]*?)<\/style>/g, (_, css: string) => (styleBlocks.push(css), ''))
       root.innerHTML = `<style>${[styles, ...styleBlocks].join('\n')}</style><div class="cp-screen${embedded}"></div>`
-      const app = createApp({ components: mobileComponents, template })
+      // A screen with overlays and states (ADR 0036) is one page: the template reads `state` and `open` and sets them
+      // from its buttons (`@click="open = 'share'"`); the story only chooses where it starts.
+      const app = createApp({ components: mobileComponents, template, setup: () => ({ state: ref(props.state), open: ref(props.open) }) })
       app.config.compilerOptions.whitespace = 'preserve'
       app.mount(root.querySelector('.cp-screen') as HTMLElement)
       if (props.reorder) enableReorder(root.querySelector('.cp-screen') as HTMLElement)
@@ -36,7 +43,7 @@ export const Screen = defineComponent({
   },
 })
 
-/** The render of a screen story; `reorder` makes the move buttons of its lists work, as a demo. */
-export const screen = (html: string, options: { reorder?: boolean } = {}) => ({
-  render: () => h(Screen, { markup: html, reorder: options.reorder ?? false }),
+/** The render of a screen story; `reorder` makes the move buttons of its lists work, as a demo. `state` and `open` pick where a screen with states and overlays starts. */
+export const screen = (html: string, options: { reorder?: boolean; state?: string; open?: string } = {}) => ({
+  render: () => h(Screen, { markup: html, reorder: options.reorder ?? false, state: options.state ?? '', open: options.open ?? '' }),
 })
