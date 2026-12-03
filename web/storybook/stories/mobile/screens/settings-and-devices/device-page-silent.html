@@ -1,0 +1,21 @@
+<main class="phone">
+  <MobileTopBar title="Fitbit Air" leading="back" back-label="Back to devices" />
+  <p class="app-bar-sub">Connected · battery 82%</p>
+  <div class="settings-body" style="padding-top: var(--cp-space-md); gap: var(--cp-space-md);">
+    <section class="error-card" id="not-sharing" data-component="error-card" role="alert">
+      <MobileIcon name="circle-exclamation-point" :size="20" />
+      <div class="error-text"><strong>Not sharing heart rate</strong><span>The band is not sending it. In Google Health, turn on Share heart rate and Always visible.</span>
+        <div class="error-actions"><button type="button" class="pill-button">Open Google Health</button><button type="button" class="pill-button">Check again</button></div></div>
+    </section>
+    <span class="label label-row">What it sends</span>
+    <ul class="measure-list" id="measures">
+      <li><span class="measure-text"><strong>Heart rate</strong><small>Last reading 2 minutes ago</small></span><span class="measure-value">—</span></li>
+      <li><span class="measure-text"><strong>Steps</strong><small>Synced 4 minutes ago</small></span><span class="measure-value">4 812</span></li>
+      <li><span class="measure-text"><strong>Battery</strong><small>Read when connected</small></span><span class="measure-value">82%</span></li>
+    </ul>
+    <div style="display: flex; gap: var(--cp-space-sm);">
+      <MobileButton kind="secondary" size="md" class="text-button" style="border: 2px solid var(--cp-outline);">Disconnect</MobileButton>
+      <button type="button" class="text-button text-button--danger">Forget this device</button>
+    </div>
+  </div>
+</main>

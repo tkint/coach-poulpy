@@ -1245,3 +1245,42 @@
 .cp-screen .device-pill--none .dot { background: var(--cp-outline); }
 /* The Live screen takes the whole display: the notice card sits at the bottom, under the numbers. */
 .cp-screen .recorder--bottom { margin-top: auto; }
+
+/* ---------- Live data board and device page (draft) ---------- */
+
+.cp-screen .source-card { border-radius: var(--cp-radius-md); background: var(--cp-surface); border: 1px solid var(--cp-outline); padding: var(--cp-space-md); display: flex; flex-direction: column; gap: var(--cp-space-xs); }
+.cp-screen .source-head { display: flex; align-items: center; justify-content: space-between; padding: 0 var(--cp-space-xs); min-height: 28px; }
+.cp-screen .source-head > strong { font-weight: 800; font-size: 16px; }
+.cp-screen .live-tag { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--cp-on-surface-variant); }
+.cp-screen .live-tag::before { content: ""; width: 8px; height: 8px; border-radius: var(--cp-radius-pill); background: var(--cp-success); }
+.cp-screen .live-tag--later::before { background: none; border: 2px solid currentColor; }
+.cp-screen .source-row { width: 100%; display: flex; align-items: center; gap: var(--cp-space-md); min-height: 52px; padding: var(--cp-space-sm) var(--cp-space-sm); border-radius: var(--cp-radius-sm); text-align: start; }
+.cp-screen .source-row[aria-checked="true"] { background: var(--cp-primary-container); color: var(--cp-on-primary-container); }
+.cp-screen .source-row .radio { width: 20px; height: 20px; flex: none; border-radius: var(--cp-radius-pill); border: 2px solid var(--cp-outline); background: var(--cp-surface); }
+.cp-screen .source-row[aria-checked="true"] .radio { border: 6px solid var(--cp-primary); }
+.cp-screen .source-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.cp-screen .source-text strong { font-weight: 700; font-size: 15px; line-height: 20px; }
+.cp-screen .source-text small { font-size: 13px; line-height: 18px; color: var(--cp-on-surface-variant); }
+.cp-screen .source-row[aria-checked="true"] .source-text small { color: var(--cp-on-primary-container); }
+.cp-screen .source-value { font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cp-screen .source-foot { display: flex; justify-content: space-between; gap: var(--cp-space-md); padding: var(--cp-space-xs) var(--cp-space-xs) 0; font-size: 13px; line-height: 18px; color: var(--cp-on-surface-variant); }
+.cp-screen .compare-chart { width: 100%; height: auto; display: block; margin-top: var(--cp-space-sm); }
+.cp-screen .compare-chart .grid { stroke: var(--cp-outline); stroke-width: 1; }
+.cp-screen .compare-chart .line { fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.cp-screen .compare-chart .line--chosen { stroke: var(--cp-primary); }
+.cp-screen .compare-chart .line--second { stroke: var(--cp-on-surface-variant); }
+.cp-screen .compare-chart .line--third { stroke: var(--cp-on-surface-variant); stroke-dasharray: 2 6; }
+.cp-screen .compare-chart text { font-size: 11.5px; font-weight: 700; fill: var(--cp-on-surface-variant); font-variant-numeric: tabular-nums; }
+.cp-screen .chart-key { display: flex; flex-wrap: wrap; gap: var(--cp-space-xs) var(--cp-space-lg); font-size: 13px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .chart-key span { display: flex; align-items: center; gap: 6px; }
+.cp-screen .chart-key i { width: 18px; height: 0; border-top: 3px solid var(--cp-on-surface-variant); }
+.cp-screen .chart-key .key--chosen i { border-color: var(--cp-primary); }
+.cp-screen .chart-key .key--third i { border-top-style: dotted; }
+.cp-screen .measure-text { display: flex; flex-direction: column; }
+.cp-screen .measure-text small { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--cp-on-surface-variant); }
+.cp-screen .measure-value { font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+.cp-screen .error-card .error-text { display: flex; flex-direction: column; gap: 4px; }
+.cp-screen .error-card .error-text strong { font-size: 16px; line-height: 21px; font-weight: 800; }
+.cp-screen .error-card .error-text span { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--cp-on-surface); }
+.cp-screen .error-actions { display: flex; flex-wrap: wrap; gap: var(--cp-space-sm); margin-top: var(--cp-space-sm); }
+.cp-screen .error-actions .pill-button { height: 40px; padding: 0 var(--cp-space-lg); border-radius: var(--cp-radius-pill); border: 1.5px solid var(--cp-outline); background: var(--cp-surface); color: var(--cp-primary); font-weight: 800; font-size: 14px; }
