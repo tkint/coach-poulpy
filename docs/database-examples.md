@@ -6,6 +6,9 @@ The ids and times are made up. Every row belongs to the same account, `…0001`,
 
 ## Accounts and sign-in
 
+<details>
+<summary>Example rows: accounts and sign-in</summary>
+
 ```sql
 INSERT INTO account (id, email, password_hash, language, role, health_consent_at, confirmed_at, created_at, change_count)
 VALUES ('0190d4d2-0000-7000-8000-000000000001', 'ana@example.com',
@@ -43,7 +46,12 @@ VALUES ('\x6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b',
 INSERT INTO sign_in_failure (email, failed_at) VALUES ('ana@example.com', '2026-11-21 21:14:00+00');
 ```
 
+</details>
+
 ## Synced data
+
+<details>
+<summary>Example rows: synced data</summary>
 
 ```sql
 -- A session's header; `totals` is JSONB.
@@ -104,9 +112,14 @@ INSERT INTO setting (account_id, key, value, changed_at, change_number)
 VALUES ('0190d4d2-0000-7000-8000-000000000001', 'settings.units', 'METRIC', '2026-11-07 07:06:00+00', 3);
 ```
 
+</details>
+
 The workout's `type` fields say which kind of step, target or load each object is. A field left at its default, such as a set's `side: BOTH` or a zero rest, is not written.
 
 ## The catalog
+
+<details>
+<summary>Example rows: the catalog</summary>
 
 ```sql
 INSERT INTO catalog_version (version, published_at) VALUES (1, '2026-11-01 10:00:00+00');
@@ -129,9 +142,14 @@ VALUES ('goblet-squat', 1, 3,
 UPDATE catalog_publication SET last_seq = 1 WHERE id = 1;
 ```
 
+</details>
+
 `variation_group` and `variation_rank` repeat what the exercise's group says, so the server can order by them without opening `content`.
 
 ## Admin and housekeeping
+
+<details>
+<summary>Example rows: admin and housekeeping</summary>
 
 ```sql
 INSERT INTO admin_audit (id, actor_id, action, target, at)
@@ -142,3 +160,5 @@ INSERT INTO settings (name, value, updated_at) VALUES ('mail.from', 'hello@coach
 
 INSERT INTO schema_version (version) VALUES (14);
 ```
+
+</details>
