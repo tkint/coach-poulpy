@@ -95,7 +95,7 @@ import kotlinx.coroutines.launch
 
 /**
  * Home, the diary: Poulpy, what is next, then the past as a timeline of weeks and days. Only the timeline scrolls. The
- * calendar button opens a month calendar that marks the days with sessions (a picked day scrolls the timeline there), and
+ * search button opens search and filters over the sessions, the calendar button opens a month calendar that marks the days with sessions (a picked day scrolls the timeline there), and
  * Record opens a sheet to choose what to record.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,6 +110,7 @@ fun HomeScreen(
     onOpenSession: (String) -> Unit,
     onOpenAchievements: () -> Unit,
     onOpenLibrary: () -> Unit,
+    onSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -169,6 +170,9 @@ fun HomeScreen(
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         SectionLabel(stringResource(R.string.home_past), Modifier.weight(1f))
                         // 40 square with the screens' corner, as drawn.
+                        IconButton(onClick = onSearch, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(PoulpyRadius.md))) {
+                            Icon(Lucide.Search, contentDescription = stringResource(R.string.home_searchSessions), modifier = Modifier.size(20.dp))
+                        }
                         IconButton(onClick = { jumping = true }, modifier = Modifier.size(40.dp).clip(RoundedCornerShape(PoulpyRadius.md))) {
                             Icon(Lucide.Calendar, contentDescription = stringResource(R.string.home_jumpToDay), modifier = Modifier.size(20.dp))
                         }
@@ -410,7 +414,7 @@ private fun JumpDay(date: LocalDate, today: LocalDate, firstDay: LocalDate?, act
 
 /** A label followed by a hairline to the edge, as the day headings of the diary are drawn. */
 @Composable
-private fun RuledLabel(text: String, color: Color) {
+internal fun RuledLabel(text: String, color: Color) {
     Row(Modifier.fillMaxWidth().padding(horizontal = PoulpySpace.xs), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PoulpySpace.sm)) {
         Text(text.uppercase(Locale.getDefault()), style = MaterialTheme.typography.labelMedium, color = color)
         Box(Modifier.weight(1f).height(1.dp).background(MaterialTheme.colorScheme.outline))

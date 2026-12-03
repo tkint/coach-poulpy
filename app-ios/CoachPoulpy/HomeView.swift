@@ -75,6 +75,13 @@ struct HomeView: View {
                             sectionLabel("home.past")
                             Spacer(minLength: 0)
                             // 40 square with the screens' corner, as drawn.
+                            NavigationLink {
+                                DiarySearchView(graph: graph)
+                            } label: {
+                                LucideIcon(.search, size: 20).frame(width: 40, height: 40)
+                            }
+                            .foregroundStyle(PoulpyColor.onSurface)
+                            .accessibilityLabel(Text("home.searchSessions"))
                             Button { jumping = true } label: {
                                 LucideIcon(.calendar, size: 20).frame(width: 40, height: 40)
                             }
@@ -199,18 +206,7 @@ struct HomeView: View {
         }
     }
 
-    /// A label followed by a hairline to the edge, as the day headings of the diary are drawn.
-    private func ruledLabel(_ text: String, color: Color) -> some View {
-        HStack(spacing: PoulpySpace.sm) {
-            Text(verbatim: text)
-                .textCase(.uppercase)
-                .font(PoulpyFont.label)
-                .kerning(1)
-                .foregroundStyle(color)
-            Rectangle().fill(PoulpyColor.outline).frame(height: 1)
-        }
-        .padding(.horizontal, PoulpySpace.xs)
-    }
+    private func ruledLabel(_ text: String, color: Color) -> some View { RuledLabel(text: text, color: color) }
 
     /// A workout to do today, or a session left halfway, which can be opened (it comes back paused) or discarded.
     private func upNextCard(_ item: TodayItem, highlighted: Bool) -> some View {

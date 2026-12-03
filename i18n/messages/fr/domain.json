@@ -151,7 +151,8 @@
     "roundsOf": "{rounds} de {names}",
     "timesOf": "{name} {times}",
     "then": "{first}, puis {second}",
-    "parts": "{count, plural, one {# partie} many {# parties} other {# parties}}"
+    "parts": "{count, plural, one {# partie} many {# parties} other {# parties}}",
+    "sessions": "{count, plural, one {# séance} many {# séances} other {# séances}}"
   },
   "unit": {
     "seconds": "{seconds, number} s",
@@ -308,5 +309,15 @@
     "footRight": "Pied droit",
     "spine": "Colonne vertébrale",
     "other": "Ailleurs"
+  },
+  "diaryRange": {
+    "durationUnder20": "Moins de 20 minutes",
+    "duration20to30": "De 20 à 30 minutes",
+    "duration30to45": "De 30 à 45 minutes",
+    "durationOver45": "Plus de 45 minutes",
+    "distanceUnder3": "Moins de 3 km",
+    "distance3to5": "De 3 à 5 km",
+    "distance5to10": "De 5 à 10 km",
+    "distanceOver10": "Plus de 10 km"
   }
 }

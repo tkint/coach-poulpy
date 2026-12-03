@@ -1,10 +1,7 @@
 package ch.coachpoulpy.export.fit
 
-import ch.coachpoulpy.core.engine.Phase
 import ch.coachpoulpy.core.engine.SessionDone
-import ch.coachpoulpy.core.engine.SessionEvent
 import ch.coachpoulpy.core.engine.SetStatus
-import ch.coachpoulpy.core.engine.Timeline
 import ch.coachpoulpy.core.model.DeviceMetrics
 import ch.coachpoulpy.core.model.ExerciseSlug
 import ch.coachpoulpy.core.model.Load
@@ -14,11 +11,7 @@ import ch.coachpoulpy.core.model.PlannedSetAt
 import ch.coachpoulpy.core.model.Reading
 import ch.coachpoulpy.core.model.SessionLogEvent
 import ch.coachpoulpy.core.model.SessionPlan
-import ch.coachpoulpy.core.model.Step
-import ch.coachpoulpy.core.model.StepId
 import ch.coachpoulpy.core.model.StepRole
-import ch.coachpoulpy.core.model.Target
-import ch.coachpoulpy.core.model.Workout
 import kotlin.math.roundToLong
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -84,74 +77,7 @@ object FitActivity {
         return write(start, end, pauses, points, ended, sport, serialNumber, utcOffsetSeconds)
     }
 
-    /**
-     * The file for the session [events] tell, run against [timeline] (null when its plan is no longer on
-     * the phone) from [workout], whose loads the sets carry. [serialNumber] tells this export apart from
-     * other devices' files, and [utcOffsetSeconds] is where the session was done. Null when it never started.
-     *
-     * CLEANUP: #573 #568 the account export on the server still has only the engine's phase-index events of a session,
-     * since sync carries nothing else yet; drop this once it sends the plan, the log and the readings.
-     */
-    fun encode(
-        events: List<SessionEvent>,
-        timeline: Timeline?,
-        workout: Workout?,
-        sport: FitSport,
-        serialNumber: Long,
-        utcOffsetSeconds: Int = 0,
-    ): ByteArray? {
-        val finish = events.indexOfFirst { it is SessionEvent.Finished }
-        val log = if (finish < 0) events else events.subList(0, finish + 1)
-        val start = log.firstOrNull { it is SessionEvent.Started }?.at ?: return null
-        val end = maxOf(start, log.lastOrNull { it is SessionEvent.Finished }?.at ?: log.maxOf { it.at })
-        val pauses = spans(log.mapNotNull { event ->
-            when (event) {
-                is SessionEvent.Paused -> true to event.at
-                is SessionEvent.Resumed -> false to event.at
-                else -> null
-            }
-        }, start, end)
-
-        // Phases in log order, each with the readings taken while it ran.
-        val distance = Counter()
-        val energy = Counter()
-        val readings = mutableListOf<Point>()
-        val spans = mutableListOf<Span>()
-        var index = 0
-        var from = start
-        var current = mutableListOf<Point>()
-        fun info(phase: Phase?): PhaseInfo? = when (phase) {
-            null -> null
-            is Phase.Rest -> PhaseInfo(rest = true, exercise = null, reps = null, kg = null, intensity = 1)
-            is Phase.Work -> PhaseInfo(
-                rest = false,
-                exercise = phase.exercise,
-                reps = (phase.target as? Target.Reps)?.count,
-                kg = (workout?.let { loadOf(it, phase.step, phase.setIndex) } as? Load.Kilograms)?.kg,
-                intensity = intensity(phase.part, phase.role),
-            )
-        }
-        for (event in log) when (event) {
-            is SessionEvent.PhaseCompleted, is SessionEvent.PhaseSkipped -> {
-                val to = maxOf(from, event.at)
-                spans += Span(info(timeline?.phaseAt(index)), from, to, event is SessionEvent.PhaseSkipped, current)
-                index++
-                from = to
-                current = mutableListOf()
-            }
-            is SessionEvent.Sample -> if (event.at >= start) {
-                val metrics = event.metrics
-                val reading = Point(event.at, metrics, distance.add(metrics.distanceMeters), energy.add(metrics.energyKcal?.toDouble()))
-                readings += reading
-                current += reading
-            }
-            else -> Unit
-        }
-        if (end > from && (timeline == null || timeline.phaseAt(index) != null)) spans += Span(info(timeline?.phaseAt(index)), from, end, false, current)
-        return write(start, end, pauses, readings, spans, sport, serialNumber, utcOffsetSeconds)
-    }
-
-    /** Writes the file from a session told as its timer, its readings and its phases, whatever format they were kept in. */
+    /** Writes the file from a session told as its timer, its readings and its phases. */
     private fun write(
         start: Instant,
         end: Instant,
@@ -395,18 +321,6 @@ object FitActivity {
     /** The role of the step with occurrence [step] in a plan as it was run. */
     private fun SessionPlan.stepRole(step: OccurrenceId): StepRole =
         items().filterIsInstance<PlannedSetAt>().firstOrNull { it.step.id == step }?.step?.role ?: StepRole.WORK
-
-    /** The planned load of set [setIndex] of the step [id] in [workout]. */
-    private fun loadOf(workout: Workout, id: StepId, setIndex: Int): Load? {
-        fun find(steps: List<Step>): Step.ExerciseStep? = steps.firstNotNullOfOrNull { step ->
-            when (step) {
-                is Step.ExerciseStep -> step.takeIf { it.id == id }
-                is Step.Group -> find(step.children)
-                is Step.Rest -> null
-            }
-        }
-        return find(workout.steps)?.prescription?.sets?.getOrNull(setIndex)?.load
-    }
 
     // Message numbers and values from the FIT profile.
     private const val FILE_ID = 0

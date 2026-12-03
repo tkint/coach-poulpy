@@ -28,7 +28,6 @@ import kotlinx.datetime.TimeZone
 /** A session of the history as a .FIT file: its sport comes from what it holds, and the file is named by its start. */
 class SessionFitExportTest {
     private val graph = AppGraph(DriverFactory()).withSampleCatalog()
-    private val export = SessionFitExport(graph.compiler, graph.catalog)
     private val start = Instant.parse("2023-11-13T08:05:00Z")
 
     private fun step(slug: String) =
@@ -50,7 +49,7 @@ class SessionFitExportTest {
 
     private fun sportOf(id: String): FitSport {
         val stored = assertNotNull(graph.store.finishedSession(id))
-        return export.sport(stored, assertNotNull(graph.store.recordedSession(id)))
+        return SessionFitExport.sport(stored, assertNotNull(graph.store.recordedSession(id)))
     }
 
     @Test
@@ -78,10 +77,10 @@ class SessionFitExportTest {
     fun theFileIsNamedByWhenTheSessionStarted() {
         session("sets", workoutOf("sets", "Legs", listOf(step("push-up")), WorkoutFormat.SETS))
 
-        val file = assertNotNull(export.file(graph.store, "sets", TimeZone.of("Europe/Zurich")))
+        val file = assertNotNull(SessionFitExport.file(graph.store, "sets", TimeZone.of("Europe/Zurich")))
 
         assertEquals("coach-poulpy-2023-11-13-0905.fit", file.fileName)
         assertEquals(".FIT", file.bytes.copyOfRange(8, 12).decodeToString())
-        assertNull(export.file(graph.store, "unknown", TimeZone.UTC))
+        assertNull(SessionFitExport.file(graph.store, "unknown", TimeZone.UTC))
     }
 }
