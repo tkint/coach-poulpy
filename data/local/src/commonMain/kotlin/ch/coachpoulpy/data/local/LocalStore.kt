@@ -225,6 +225,10 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
             rows.map { storedSession(it.id, it.source, it.started_at, it.ended_at, it.workout_id, it.workout_version, it.title, it.workout_type, it.summary) }
         }
 
+    /** Every finished session, newest first, read once. */
+    fun finishedSessionsNow(): List<StoredSession> =
+        db.sessionQueries.finished().executeAsList().map { storedSession(it.id, it.source, it.started_at, it.ended_at, it.workout_id, it.workout_version, it.title, it.workout_type, it.summary) }
+
     /** One finished session, read once; null when there is none with this id. */
     fun finishedSession(sessionId: String): StoredSession? =
         db.sessionQueries.finished().executeAsList().firstOrNull { it.id == sessionId }

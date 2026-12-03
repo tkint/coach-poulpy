@@ -66,6 +66,9 @@ fun CoachPoulpyRoot(
     }
 
     BackHandler(enabled = route != null) { close() }
+    // Search and filters over the diary, in place of Home under the same tab bar.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    BackHandler(enabled = route == null && searching) { searching = false }
 
     // The file lives in memory only: after a rotation the import is gone and the tabs show again.
     var opened by remember { mutableStateOf<String?>(null) }
@@ -136,7 +139,10 @@ fun CoachPoulpyRoot(
                         Tab.entries.forEach { item ->
                             NavigationBarItem(
                                 selected = tab == item,
-                                onClick = { tab = item },
+                                onClick = {
+                                    tab = item
+                                    searching = false
+                                },
                                 icon = { Icon(item.icon, contentDescription = null) },
                                 label = { FitText(stringResource(item.label)) },
                             )
@@ -147,7 +153,13 @@ fun CoachPoulpyRoot(
         ) { padding ->
             val modifier = Modifier.padding(padding)
             when (tab) {
-                Tab.HOME -> HomeScreen(
+                Tab.HOME -> if (searching) DiarySearchScreen(
+                    graph = graph,
+                    language = language,
+                    onBack = { searching = false },
+                    onOpenSession = { route = "session:$it" },
+                    modifier = modifier,
+                ) else HomeScreen(
                     graph = graph,
                     language = language,
                     onOpenWorkout = { route = "workout:$it" },
@@ -156,6 +168,7 @@ fun CoachPoulpyRoot(
                     onOpenLive = { route = "live" },
                     onOpenSession = { route = "session:$it" },
                     onOpenAchievements = { route = "achievements" },
+                    onSearch = { searching = true },
                     onOpenLibrary = {
                         libraryView = LibraryView.WORKOUTS
                         tab = Tab.LIBRARY
