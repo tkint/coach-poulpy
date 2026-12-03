@@ -61,5 +61,7 @@ export const Delete: Story = {
     expect(root(canvasElement).querySelector('#delete-dialog')).not.toBeNull()
     await userEvent.click(root(canvasElement).querySelector<HTMLElement>('.scrim')!)
     await waitFor(() => expect(root(canvasElement).querySelector('#delete-dialog')).toBeNull())
+    await press(canvasElement, 'Delete this session')
+    await waitFor(() => expect(root(canvasElement).querySelector('#delete-dialog')).not.toBeNull())
   },
 }
