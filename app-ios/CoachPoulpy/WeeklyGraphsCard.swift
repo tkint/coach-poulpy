@@ -9,7 +9,7 @@ private enum GraphColor {
 }
 
 /// One of You's Weekly graphs, each its own block: the active time chart or the distance chart, in a card with its own scale.
-/// A bar per day, week, month or year following the period, the current one last in the stronger colour. The card has an info
+/// A bar per day, month or year following the period, the current one last in the stronger colour. The card has an info
 /// button at its top right with the notes. With no session in the period the block shows Poulpy's empty state when `showEmpty`
 /// (the first graph that shows) and nothing otherwise, so two graphs never repeat it.
 struct WeeklyGraphCard: View {
@@ -56,29 +56,32 @@ struct WeeklyGraphCard: View {
     private var infoText: String {
         guard let first = bars.bars.first?.startMillis, let last = bars.bars.last?.startMillis else { return "" }
         if bars.unit == BarUnit.day { return L("you.graphsInfoDay %@ %@", dayMonth(first), dayMonth(last)) }
-        if bars.unit == BarUnit.week { return L("you.graphsInfoWeek %@ %@", dayMonth(first), dayMonth(last)) }
         if bars.unit == BarUnit.month { return L("you.graphsInfoMonth %@ %@", monthYear(first), monthYear(last)) }
         return L("you.graphsInfoYear %@", yearOf(first))
     }
 
-    /// The end of a title's key: Day, Week, Month or Year.
+    /// The end of a title's key: Day, Month or Year.
     private var suffix: String {
         if bars.unit == BarUnit.day { return "Day" }
-        if bars.unit == BarUnit.week { return "Week" }
         if bars.unit == BarUnit.month { return "Month" }
         return "Year"
     }
 
-    /// The short label under a bar: the weekday letter, the day a week starts, the month letter or the year.
+    /// The short label under a bar: the weekday letter (the day of the month when there are many days), the month letter or the year.
     private func barLabel(_ bar: ChartBar) -> String {
         let date = Date(timeIntervalSince1970: TimeInterval(bar.startMillis) / 1000)
         let calendar = Calendar.current
-        if bars.unit == BarUnit.day { return date.formatted(.dateTime.weekday(.narrow)) }
-        if bars.unit == BarUnit.week { return String(calendar.component(.day, from: date)) }
+        if bars.unit == BarUnit.day {
+            return bars.bars.count > manyBars ? String(calendar.component(.day, from: date)) : date.formatted(.dateTime.weekday(.narrow))
+        }
         if bars.unit == BarUnit.month { return date.formatted(.dateTime.month(.narrow)) }
         return String(calendar.component(.year, from: date))
     }
 }
+
+/// Past this many bars the plot packs them tight and labels only every `labelEvery`th one, counting back from the current.
+private let manyBars = 12
+private let labelEvery = 7
 
 /// One chart in its own card: the title and the info button, then the plot, or [empty] when it has nothing to draw.
 private struct GraphCard: View {
@@ -95,6 +98,7 @@ private struct GraphCard: View {
     @State private var infoOpen = false
 
     private let plotHeight: CGFloat = 96
+    private var gap: CGFloat { values.count > manyBars ? 2 : 6 }
     private let scaleWidth: CGFloat = 44
 
     var body: some View {
@@ -166,7 +170,7 @@ private struct GraphCard: View {
                             if line < 2 { Spacer(minLength: 0) }
                         }
                     }
-                    HStack(alignment: .bottom, spacing: 6) {
+                    HStack(alignment: .bottom, spacing: gap) {
                         ForEach(values.indices, id: \.self) { index in
                             RoundedRectangle(cornerRadius: 4)
                                 .fill(index == values.count - 1 ? current : past)
@@ -177,12 +181,13 @@ private struct GraphCard: View {
                 }
                 .frame(height: plotHeight)
             }
-            HStack(spacing: 6) {
+            HStack(spacing: gap) {
                 ForEach(labels.indices, id: \.self) { index in
-                    Text(labels[index])
+                    Text((labels.count - 1 - index) % (labels.count > manyBars ? labelEvery : 1) == 0 ? labels[index] : "")
                         .font(.poulpy(.caption2).weight(.heavy))
                         .foregroundStyle(PoulpyColor.onSurfaceVariant)
                         .lineLimit(1)
+                        .fixedSize()
                         .frame(maxWidth: .infinity)
                 }
             }

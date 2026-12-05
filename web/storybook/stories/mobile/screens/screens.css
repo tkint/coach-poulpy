@@ -1288,4 +1288,4 @@
 .cp-screen .charts .plot .scale { width: 44px; flex: none; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 11.5px; line-height: 12px; font-weight: 700; color: var(--cp-on-surface-variant); font-variant-numeric: tabular-nums; }
 .cp-screen .charts .plot .area { flex: 1; min-width: 0; background: linear-gradient(var(--cp-outline), var(--cp-outline)) top / 100% 1px no-repeat, linear-gradient(var(--cp-outline), var(--cp-outline)) center / 100% 1px no-repeat, linear-gradient(var(--cp-outline), var(--cp-outline)) bottom / 100% 1px no-repeat; }
 .cp-screen .charts .bars.labels { margin-top: 6px; padding-left: 52px; }
-.cp-screen .charts .bars.labels span { font-size: 11.5px; font-weight: 800; }
+.cp-screen .charts .bars.labels span { font-size: 11.5px; font-weight: 800; white-space: nowrap; }

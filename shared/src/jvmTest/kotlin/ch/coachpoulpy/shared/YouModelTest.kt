@@ -126,13 +126,16 @@ class YouModelTest {
     }
 
     @Test
-    fun thirtyDaysDrawFiveWeeksFromMondayEndingWithThisOne() {
+    fun thirtyDaysDrawABarPerDayEndingToday() {
         val bars = PeriodBars.of(rows, StatsPeriod.DAYS_30, now, zone)
-        assertEquals(BarUnit.WEEK, bars.unit)
-        assertEquals(5, bars.bars.size)
-        // Weeks start 21 Sep, 28 Sep, 5 Oct, 12 Oct and 19 Oct: 60 + 70 min, none, none, 40 + 50 min, today's 20 min.
-        assertEquals(listOf(130L, 0L, 0L, 90L, 20L), bars.bars.map { it.activeSeconds / 60 })
-        assertEquals(LocalDate.parse("2026-10-19").atStartOfDayIn(zone).toEpochMilliseconds(), bars.bars.last().startMillis)
+        assertEquals(BarUnit.DAY, bars.unit)
+        assertEquals(30, bars.bars.size)
+        assertEquals(LocalDate.parse("2026-09-25").atStartOfDayIn(zone).toEpochMilliseconds(), bars.bars.first().startMillis)
+        assertEquals(LocalDate.parse("2026-10-24").atStartOfDayIn(zone).toEpochMilliseconds(), bars.bars.last().startMillis)
+        // Today 20, 6 days ago 40, 7 days ago 50 and 29 days ago 60; the session 30 days ago is out.
+        assertEquals(170L, bars.bars.sumOf { it.activeSeconds } / 60)
+        assertEquals(60L, bars.bars.first().activeSeconds / 60)
+        assertEquals(20L, bars.bars.last().activeSeconds / 60)
     }
 
     @Test

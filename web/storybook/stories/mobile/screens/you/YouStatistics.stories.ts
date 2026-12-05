@@ -24,7 +24,7 @@ type Story = StoryObj<typeof meta>
 export const YouGuest: Story = { name: 'You, guest', ...screen(screenYouGuest) }
 /** You · account created, email not confirmed yet. */
 export const YouPending: Story = { name: 'You, confirm your email', ...screen(screenYouPending) }
-/** You · signed in, with Weekly graphs for 30 days: minutes and distance for the last 5 weeks, the current week in the strong colour; the info button at the card's top right holds the notes. */
+/** You · signed in, with Weekly graphs for 30 days: time and distance for the last 30 days, a bar per day, labelled every 7th day, today in the strong colour; the info button at the card's top right holds the notes. */
 export const YouSignedIn: Story = { name: 'You, signed in', ...screen(screenYouSignedIn) }
 /** You · Weekly graphs, 7 days: one card per chart, each with its own scale; a bar per day. */
 export const YouWeeklyGraphs7days: Story = {
@@ -61,7 +61,7 @@ export const YouWeeklyGraphsNoDistance: Story = {
   tags: ['!autodocs', 'agreed'],
   parameters: { mockup: { issue: 552 } },
 }
-/** You · Weekly graphs, the info button open: the notes about the charts (week range, data source) live here, not on the card. */
+/** You · Weekly graphs, the info button open: the notes about the charts (day range, data source) live here, not on the card. */
 export const YouWeeklyGraphsInfo: Story = {
   name: 'Weekly graphs, info open',
   ...screen(screenWGInfo),

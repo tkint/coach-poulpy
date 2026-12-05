@@ -192,7 +192,7 @@ What You shows about the sessions done, as blocks (sessions and time, the time g
 _Avoid_: Stats page, dashboard, progress
 
 **Weekly graphs**:
-The two bar charts of Statistics, active time and distance, each its own block with its own toggle in Edit (Time graph, Distance graph). Each has a bar per day for 7 days, per week (Monday first) for 30 days, per month for Year and per year for All time; the last bar is the current one. The info button at the card's top right holds the notes, and a period with no session shows Poulpy's empty state once, in place of the first graph that shows. In code, `PeriodBars`.
+The two bar charts of Statistics, active time and distance, each its own block with its own toggle in Edit (Time graph, Distance graph). Each has a bar per day for 7 and 30 days, per month for Year and per year for All time; the last bar is the current one. The info button at the card's top right holds the notes, and a period with no session shows Poulpy's empty state once, in place of the first graph that shows. In code, `PeriodBars`.
 
 **Period**:
 The span the statistics add up: the last 7 days, 30 days or year counting today, or everything. A session counts on the day it started.

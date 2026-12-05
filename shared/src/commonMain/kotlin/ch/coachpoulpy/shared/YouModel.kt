@@ -31,10 +31,10 @@ enum class StatBlock(val key: String) {
     /** The Sessions card: how many, how long and how far. */
     SESSIONS_AND_TIME("sessions"),
 
-    /** The active time bar chart, a bar per day, week, month or year following the period. */
+    /** The active time bar chart, a bar per day, month or year following the period. */
     TIME_GRAPH("graphTime"),
 
-    /** The distance bar chart, a bar per day, week, month or year following the period. */
+    /** The distance bar chart, a bar per day, month or year following the period. */
     DISTANCE_GRAPH("graphDistance"),
 
     /** The Weight card, the longest run and the full octopuses. */
@@ -82,18 +82,18 @@ data class PeriodStats(
 }
 
 /** What one bar of the Weekly graphs covers. */
-enum class BarUnit { DAY, WEEK, MONTH, YEAR }
+enum class BarUnit { DAY, MONTH, YEAR }
 
-/** One bar: the sessions that started in the day, week (Monday first), month or year that begins at [startMillis], local time. */
+/** One bar: the sessions that started in the day, month or year that begins at [startMillis], local time. */
 data class ChartBar(val startMillis: Long, val sessions: Int, val activeSeconds: Long, val distanceMeters: Double)
 
 /**
  * The bars of the Weekly graphs, oldest first; the last one is the current day, week, month or year.
- * 7 days is a bar per day, 30 days five weeks, a year twelve months and all time a bar per year since the first session.
+ * 7 and 30 days are a bar per day, a year twelve months and all time a bar per year since the first session.
  */
 data class PeriodBars(val unit: BarUnit, val bars: List<ChartBar>) {
     companion object {
-        val EMPTY = PeriodBars(BarUnit.WEEK, emptyList())
+        val EMPTY = PeriodBars(BarUnit.DAY, emptyList())
 
         fun of(rows: List<SessionRow>, period: StatsPeriod, now: Instant, zone: TimeZone): PeriodBars {
             val today = now.toLocalDateTime(zone).date
@@ -101,14 +101,14 @@ data class PeriodBars(val unit: BarUnit, val bars: List<ChartBar>) {
                 .filter { (day, _) -> day <= today }
             val unit = when (period) {
                 StatsPeriod.DAYS_7 -> BarUnit.DAY
-                StatsPeriod.DAYS_30 -> BarUnit.WEEK
+                StatsPeriod.DAYS_30 -> BarUnit.DAY
                 StatsPeriod.YEAR -> BarUnit.MONTH
                 StatsPeriod.ALL_TIME -> BarUnit.YEAR
             }
             val currentStart = startOf(unit, today)
             val firstStart = when (period) {
                 StatsPeriod.DAYS_7 -> today.minus(DatePeriod(days = 6))
-                StatsPeriod.DAYS_30 -> currentStart.minus(DatePeriod(days = 28))
+                StatsPeriod.DAYS_30 -> today.minus(DatePeriod(days = 29))
                 StatsPeriod.YEAR -> currentStart.minus(DatePeriod(months = 11))
                 StatsPeriod.ALL_TIME -> days.minOfOrNull { (day, _) -> startOf(unit, day) } ?: currentStart
             }
@@ -127,14 +127,12 @@ data class PeriodBars(val unit: BarUnit, val bars: List<ChartBar>) {
 
         private fun startOf(unit: BarUnit, day: LocalDate): LocalDate = when (unit) {
             BarUnit.DAY -> day
-            BarUnit.WEEK -> day.minus(DatePeriod(days = day.dayOfWeek.ordinal))
             BarUnit.MONTH -> LocalDate(day.year, day.month, 1)
             BarUnit.YEAR -> LocalDate(day.year, 1, 1)
         }
 
         private fun next(unit: BarUnit, start: LocalDate): LocalDate = when (unit) {
             BarUnit.DAY -> start.plus(DatePeriod(days = 1))
-            BarUnit.WEEK -> start.plus(DatePeriod(days = 7))
             BarUnit.MONTH -> start.plus(DatePeriod(months = 1))
             BarUnit.YEAR -> start.plus(DatePeriod(years = 1))
         }

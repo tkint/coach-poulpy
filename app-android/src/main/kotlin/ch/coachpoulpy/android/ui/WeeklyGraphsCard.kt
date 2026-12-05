@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -54,7 +55,7 @@ import java.util.Locale
 
 /**
  * One of You's Weekly graphs, each its own block: the active time chart or the distance chart, in a card with its own scale.
- * A bar per day, week, month or year following the period, the current one last in the stronger colour. The card has an info
+ * A bar per day, month or year following the period, the current one last in the stronger colour. The card has an info
  * button at its top right with the notes. With no session in the period the block shows Poulpy's empty state when [showEmpty]
  * (the first graph that shows) and nothing otherwise, so two graphs never repeat it.
  */
@@ -67,7 +68,7 @@ internal fun WeeklyGraphCard(block: StatBlock, bars: PeriodBars, showEmpty: Bool
         if (showEmpty) WeeklyGraphsEmpty(modifier)
         return
     }
-    val labels = bars.bars.map { barLabel(bars.unit, it) }
+    val labels = bars.bars.map { barLabel(bars.unit, it, bars.bars.size > MANY_BARS) }
     val info = infoText(bars)
     if (block == StatBlock.TIME_GRAPH) {
         val context = LocalContext.current
@@ -104,6 +105,10 @@ internal fun WeeklyGraphCard(block: StatBlock, bars: PeriodBars, showEmpty: Bool
         )
     }
 }
+
+/** Past this many bars the plot packs them tight and labels only every [LABEL_EVERY]th one, counting back from the current. */
+private const val MANY_BARS = 12
+private const val LABEL_EVERY = 7
 
 /** One chart in its own card: the title and the info button, then the plot, or [empty] when it has nothing to draw. */
 @Composable
@@ -171,6 +176,7 @@ private fun BarPlot(
     val plotHeight = 96.dp
     val scaleWidth = 44.dp
     val grid = colors.outlineVariant
+    val gap = if (bars.size > MANY_BARS) 2.dp else 6.dp
     val description = bars.indices.joinToString { "${labels[it]}: ${tick(values[it])}" }
     Column(Modifier.clearAndSetSemantics { contentDescription = "$title. $description" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -190,7 +196,7 @@ private fun BarPlot(
                         }
                     },
             ) {
-                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.Bottom) {
                     values.forEachIndexed { index, v ->
                         Box(
                             Modifier
@@ -205,11 +211,12 @@ private fun BarPlot(
                 }
             }
         }
-        Row(Modifier.padding(start = scaleWidth + 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            labels.forEach { label ->
+        Row(Modifier.padding(start = scaleWidth + 8.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
+            labels.forEachIndexed { index, label ->
                 Text(
-                    label,
-                    modifier = Modifier.weight(1f),
+                    if ((labels.lastIndex - index) % (if (labels.size > MANY_BARS) LABEL_EVERY else 1) == 0) label else "",
+                    modifier = Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
+                    softWrap = false,
                     textAlign = TextAlign.Center,
                     style = MaterialTheme.typography.labelSmall,
                     fontWeight = FontWeight.ExtraBold,
@@ -255,24 +262,21 @@ private fun compactTime(context: Context, seconds: Long): String {
 
 private fun timeTitle(unit: BarUnit): Int = when (unit) {
     BarUnit.DAY -> R.string.you_graphsTimeDay
-    BarUnit.WEEK -> R.string.you_graphsTimeWeek
     BarUnit.MONTH -> R.string.you_graphsTimeMonth
     BarUnit.YEAR -> R.string.you_graphsTimeYear
 }
 
 private fun distanceTitle(unit: BarUnit): Int = when (unit) {
     BarUnit.DAY -> R.string.you_graphsDistanceDay
-    BarUnit.WEEK -> R.string.you_graphsDistanceWeek
     BarUnit.MONTH -> R.string.you_graphsDistanceMonth
     BarUnit.YEAR -> R.string.you_graphsDistanceYear
 }
 
-/** The short label under a bar: the weekday letter, the day a week starts, the month letter or the year. */
-private fun barLabel(unit: BarUnit, bar: ChartBar): String {
+/** The short label under a bar: the weekday letter (the day of the month when there are many days), the month letter or the year. */
+private fun barLabel(unit: BarUnit, bar: ChartBar, manyDays: Boolean): String {
     val date = Instant.ofEpochMilli(bar.startMillis).atZone(ZoneId.systemDefault())
     return when (unit) {
-        BarUnit.DAY -> date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
-        BarUnit.WEEK -> date.dayOfMonth.toString()
+        BarUnit.DAY -> if (manyDays) date.dayOfMonth.toString() else date.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.getDefault())
         BarUnit.MONTH -> date.month.getDisplayName(TextStyle.NARROW, Locale.getDefault())
         BarUnit.YEAR -> date.year.toString()
     }
@@ -285,7 +289,6 @@ private fun infoText(bars: PeriodBars): String {
     val last = bars.bars.last().startMillis
     return when (bars.unit) {
         BarUnit.DAY -> stringResource(R.string.you_graphsInfoDay, shortDayMonth(first), shortDayMonth(last))
-        BarUnit.WEEK -> stringResource(R.string.you_graphsInfoWeek, shortDayMonth(first), shortDayMonth(last))
         BarUnit.MONTH -> stringResource(R.string.you_graphsInfoMonth, monthYear(first), monthYear(last))
         BarUnit.YEAR -> stringResource(R.string.you_graphsInfoYear, yearOf(first))
     }
