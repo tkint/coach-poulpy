@@ -39,13 +39,14 @@ struct ListFilters<Chips: View, Action: View>: View {
 struct EmptyState: View {
     let title: Text
     let message: Text
-    let button: Text
+    var button: Text? = nil
     var icon: Lucide? = nil
-    let action: () -> Void
+    var image = "PoulpyPoseThinking"
+    var action: () -> Void = {}
 
     var body: some View {
         HStack(alignment: .top, spacing: PoulpySpace.md) {
-            Image("PoulpyPoseThinking")
+            Image(image)
                 .resizable()
                 .scaledToFit()
                 .frame(width: 64, height: 58)
@@ -57,16 +58,18 @@ struct EmptyState: View {
                 message
                     .font(.poulpy(.subheadline))
                     .foregroundStyle(PoulpyColor.onSurfaceVariant)
-                Button(action: action) {
-                    HStack(spacing: 8) {
-                        if let icon {
-                            LucideIcon(icon, size: 16)
+                if let button {
+                    Button(action: action) {
+                        HStack(spacing: 8) {
+                            if let icon {
+                                LucideIcon(icon, size: 16)
+                            }
+                            button
                         }
-                        button
                     }
+                    .buttonStyle(PoulpyButtonStyle(.secondary, size: .sm))
+                    .padding(.top, PoulpySpace.sm)
                 }
-                .buttonStyle(PoulpyButtonStyle(.secondary, size: .sm))
-                .padding(.top, PoulpySpace.sm)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
