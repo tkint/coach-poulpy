@@ -33,7 +33,7 @@ enum class ConnectionStatus { IDLE, CONNECTING, CONNECTED, RECONNECTING, FAILED 
 enum class BeltStatus { UNKNOWN, MOVING, PAUSED, STOPPED, SAFETY_KEY, STILL }
 
 /** What a device can measure, and what a data source is picked for. SPEED also covers pace and distance. */
-enum class Quantity { SPEED, HEART_RATE, CADENCE, INCLINE, ENERGY, POWER }
+enum class Quantity { SPEED, HEART_RATE, CADENCE, INCLINE, ENERGY, POWER, STEPS }
 
 /** Small values kept between launches: SharedPreferences on Android, UserDefaults on iOS. */
 interface KeyValueStore {
@@ -56,6 +56,10 @@ data class KnownDeviceUi(
     val usedFor: List<Quantity>,
     /** Why connecting failed, in English: shown as a detail under a localized title. */
     val error: String?,
+    /** Connected, and expected to send these, but silent for a while: "not sharing". */
+    val notSharing: List<Quantity> = emptyList(),
+    /** How steadily it sends; null until the first reading. */
+    val signal: SignalQuality? = null,
 )
 
 /** A device the scan found that is not added yet. [kind] null: it lists no known service, so it is tried as a treadmill. */
@@ -110,6 +114,9 @@ class DevicesModel(
         /** Metres from the speed, for a pod that sends no distance of its own. */
         var odometer = 0.0
         var lastAt: Instant? = null
+        var connectedAt: Instant? = null
+        val lastSeenAt = mutableMapOf<Quantity, Instant>()
+        val signal = SignalMeter()
         var jobs = emptyList<Job>()
     }
 
@@ -131,6 +138,9 @@ class DevicesModel(
 
     /** See [DevicesUiState.startingUp]. Ends after [STARTUP_GRACE] too, for a phone whose Bluetooth is off. */
     private var startingUp = known.any { it.autoConnect }
+
+    /** What each device reported, for the comparison charts and the biggest gap. */
+    val history = SourceHistory()
 
     private val _state = MutableStateFlow(DevicesUiState())
     val state: StateFlow<DevicesUiState> = _state.asStateFlow()
@@ -337,6 +347,11 @@ class DevicesModel(
         link.status = when (state) {
             TreadmillState.Connecting -> ConnectionStatus.CONNECTING
             is TreadmillState.Connected -> ConnectionStatus.CONNECTED.also {
+                if (link.connectedAt == null) {
+                    link.connectedAt = clock.now()
+                    // Nothing wakes the model when a device stays silent, so look again once the grace is over.
+                    scope.launch { delay(Sharing.GRACE + 1.seconds); publish() }
+                }
                 state.capabilities.metrics.forEach { metric -> capability(metric)?.let { link.seen += it } }
             }
             is TreadmillState.Reconnecting -> ConnectionStatus.RECONNECTING
@@ -364,18 +379,43 @@ class DevicesModel(
         }
         link.lastAt = now
         link.latest = metrics
-        val before = link.seen.size
+        link.signal.add(now)
+        record(link, now, metrics)
         if (speed != null) link.seen += Quantity.SPEED
         if (metrics.heartRateBpm != null) link.seen += Quantity.HEART_RATE
         if (metrics.cadenceSpm != null) link.seen += Quantity.CADENCE
         if (metrics.inclinePercent != null) link.seen += Quantity.INCLINE
         if (metrics.energyKcal != null) link.seen += Quantity.ENERGY
         if (metrics.powerWatts != null) link.seen += Quantity.POWER
-        if (link.seen.size != before) publish()
+        // Every reading refreshes the device's signal quality, and ends a "not sharing" the moment it arrives.
+        publish()
 
         // One merged reading per reading of the device that sets the pace of the recording.
         val primary = source(Quantity.SPEED) ?: source(Quantity.HEART_RATE) ?: link
         if (primary === link) _merged.tryEmit(merge())
+    }
+
+    private fun record(link: Link, now: Instant, metrics: DeviceMetrics) {
+        val values = mapOf(
+            Quantity.SPEED to metrics.speedKmh,
+            Quantity.HEART_RATE to metrics.heartRateBpm?.toDouble(),
+            Quantity.CADENCE to metrics.cadenceSpm?.toDouble(),
+            Quantity.INCLINE to metrics.inclinePercent,
+            Quantity.ENERGY to metrics.energyKcal?.toDouble(),
+            Quantity.POWER to metrics.powerWatts?.toDouble(),
+        )
+        values.forEach { (quantity, value) ->
+            if (value == null) return@forEach
+            link.lastSeenAt[quantity] = now
+            history.record(link.known.key, quantity, now, value)
+        }
+    }
+
+    private fun notSharing(link: Link?): List<Quantity> {
+        val connectedAt = link?.connectedAt ?: return emptyList()
+        if (link.status != ConnectionStatus.CONNECTED) return emptyList()
+        val now = clock.now()
+        return defaults(link.known.kind).filter { Sharing.silent(connectedAt, link.lastSeenAt[it], now) }
     }
 
     private fun merge(): MergedReading {
@@ -443,6 +483,8 @@ class DevicesModel(
                 provides = provides,
                 usedFor = provides.filter { used[it] == device.key },
                 error = failures[device.key],
+                notSharing = notSharing(link),
+                signal = link?.signal?.quality(clock.now()),
             )
         }
         val sources = Quantity.entries.mapNotNull { quantity ->

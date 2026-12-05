@@ -177,6 +177,14 @@ _Avoid_: Sensor, integration
 One timestamped reading from a metric source: speed, incline, distance, heart rate or cadence. A session keeps them as readings, apart from its log (ADR 0035).
 _Avoid_: Data point, packet
 
+**Steps source**:
+Where a steps count comes from: the phone pedometer (measured) or an estimate from a foot pod's cadence (calculated). Automatic prefers the measured one. The estimate uses the **stride length**, taken from the profile height until the user calibrates it.
+_Avoid_: Step provider
+
+**Signal quality**:
+How steadily a device sends: its update rate, and its gaps (no reading for more than 3 seconds). A connected device silent for 10 seconds on a number it should send is **not sharing** it.
+_Avoid_: Connection strength (that is the Bluetooth signal, a different thing)
+
 ### Profile
 
 **Profile**:
