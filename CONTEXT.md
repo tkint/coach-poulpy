@@ -188,8 +188,11 @@ One dated weight or height entry in the person's log. Entries are only added or 
 _Avoid_: Weigh-in record, vital
 
 **Statistics**:
-What You shows about the sessions done, as blocks of cards (sessions and time, then weight, longest run and full octopus) for one period. The period switch (7 days, 30 days, Year, All time) sets every block; Edit chooses which blocks show and in what order, kept on the phone. Derived from the sessions, never typed in.
+What You shows about the sessions done, as blocks (sessions and time, the time graph and the distance graph, then weight, longest run and full octopus) for one period. The period switch (7 days, 30 days, Year, All time) sets every block; Edit chooses which blocks show and in what order, kept on the phone. Derived from the sessions, never typed in.
 _Avoid_: Stats page, dashboard, progress
+
+**Weekly graphs**:
+The two bar charts of Statistics, active time and distance, each its own block with its own toggle in Edit (Time graph, Distance graph). Each has a bar per day for 7 and 30 days, per month for Year and per year for All time; the last bar is the current one. The info button at the card's top right holds the notes, and a period with no session shows Poulpy's empty state once, in place of the first graph that shows. In code, `PeriodBars`.
 
 **Period**:
 The span the statistics add up: the last 7 days, 30 days or year counting today, or everything. A session counts on the day it started.

@@ -1,5 +1,6 @@
 package ch.coachpoulpy.android.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -101,10 +102,11 @@ fun ListFilters(
 fun EmptyState(
     title: String,
     body: String,
-    button: String,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    button: String? = null,
+    onClick: () -> Unit = {},
     buttonIcon: ImageVector? = null,
+    @DrawableRes image: Int = R.drawable.poulpy_pose_thinking,
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
@@ -114,13 +116,15 @@ fun EmptyState(
             .padding(PoulpySpace.md),
         horizontalArrangement = Arrangement.spacedBy(PoulpySpace.md),
     ) {
-        Image(painterResource(R.drawable.poulpy_pose_thinking), contentDescription = null, modifier = Modifier.size(width = 64.dp, height = 58.dp))
+        Image(painterResource(image), contentDescription = null, modifier = Modifier.size(width = 64.dp, height = 58.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PoulpySpace.xs)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = colors.onSurface)
             Text(body, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            PoulpyButton(onClick = onClick, kind = PoulpyButtonKind.Secondary, size = PoulpyButtonSize.Sm, modifier = Modifier.padding(top = PoulpySpace.sm)) {
-                if (buttonIcon != null) Icon(buttonIcon, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(16.dp))
-                Text(button)
+            if (button != null) {
+                PoulpyButton(onClick = onClick, kind = PoulpyButtonKind.Secondary, size = PoulpyButtonSize.Sm, modifier = Modifier.padding(top = PoulpySpace.sm)) {
+                    if (buttonIcon != null) Icon(buttonIcon, contentDescription = null, modifier = Modifier.padding(end = 8.dp).size(16.dp))
+                    Text(button)
+                }
             }
         }
     }

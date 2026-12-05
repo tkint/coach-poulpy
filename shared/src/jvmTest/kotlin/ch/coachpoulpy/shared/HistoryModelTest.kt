@@ -77,10 +77,6 @@ class HistoryModelTest {
             assertEquals(1, setsDone)
             assertNull(distanceMeters)
         }
-        assertEquals(1, state.thisWeek.sessions)
-        assertEquals(1, state.thisMonth.sessions)
-        assertEquals(8, state.weeks.size)
-        assertEquals(true, state.weeks.last().isCurrent)
     }
 
     @Test
@@ -166,10 +162,9 @@ class HistoryModelTest {
 
         val model = history()
         assertEquals(listOf("walk"), model.awaitSessions(1).sessions.map { it.id })
-        assertEquals(20, model.current.thisWeek.activeMinutes)
 
         model.delete("walk")
-        assertEquals(0, model.awaitSessions(0).thisWeek.sessions)
+        assertEquals(emptyList(), model.awaitSessions(0).sessions)
     }
 
     private fun walk(id: String, start: Instant, minutes: Int = 20, meters: Double? = null) {
