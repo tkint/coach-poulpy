@@ -77,7 +77,7 @@ class YouModelTest {
         assertEquals("records:0,sessions:1", saved)
         // The blocks missing from the saved text come last, shown.
         assertEquals(
-            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.WEEKLY_GRAPHS, true)),
+            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.TIME_GRAPH, true), StatBlockChoice(StatBlock.DISTANCE_GRAPH, true)),
             StatBlocks.parse(saved),
         )
     }
@@ -91,7 +91,7 @@ class YouModelTest {
     @Test
     fun aBlockMissingFromTheSavedTextIsAddedLastAndShown() {
         assertEquals(
-            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.WEEKLY_GRAPHS, true)),
+            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.TIME_GRAPH, true), StatBlockChoice(StatBlock.DISTANCE_GRAPH, true)),
             StatBlocks.parse("records:0,gone:1"),
         )
     }
@@ -99,19 +99,19 @@ class YouModelTest {
     @Test
     fun movingABlockPutsItAtThatPlace() {
         val moved = StatBlocks.move(StatBlocks.DEFAULT, StatBlock.RECORDS_AND_WEIGHT, 0)
-        assertEquals(listOf(StatBlock.RECORDS_AND_WEIGHT, StatBlock.SESSIONS_AND_TIME, StatBlock.WEEKLY_GRAPHS), moved.map { it.block })
+        assertEquals(listOf(StatBlock.RECORDS_AND_WEIGHT, StatBlock.SESSIONS_AND_TIME, StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH), moved.map { it.block })
         assertEquals(StatBlocks.DEFAULT, StatBlocks.move(moved, StatBlock.RECORDS_AND_WEIGHT, 5))
     }
 
     @Test
     fun switchingABlockOffKeepsItsPlace() {
         val off = StatBlocks.show(StatBlocks.DEFAULT, StatBlock.SESSIONS_AND_TIME, false)
-        assertEquals(listOf(false, true, true), off.map { it.shown })
+        assertEquals(listOf(false, true, true, true), off.map { it.shown })
     }
 
     @Test
-    fun weeklyGraphsSitAfterSessionsAndTimeByDefault() {
-        assertEquals(listOf(StatBlock.SESSIONS_AND_TIME, StatBlock.WEEKLY_GRAPHS, StatBlock.RECORDS_AND_WEIGHT), StatBlocks.DEFAULT.map { it.block })
+    fun eachGraphIsItsOwnBlockAfterSessionsAndTimeByDefault() {
+        assertEquals(listOf(StatBlock.SESSIONS_AND_TIME, StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH, StatBlock.RECORDS_AND_WEIGHT), StatBlocks.DEFAULT.map { it.block })
     }
 
     @Test

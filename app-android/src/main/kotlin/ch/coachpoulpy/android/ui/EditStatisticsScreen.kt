@@ -118,6 +118,7 @@ fun EditStatisticsScreen(graph: AppGraph, language: String, onClose: () -> Unit,
 private val StatBlock.label: Int
     get() = when (this) {
         StatBlock.SESSIONS_AND_TIME -> R.string.you_blockSessions
-        StatBlock.WEEKLY_GRAPHS -> R.string.you_blockGraphs
+        StatBlock.TIME_GRAPH -> R.string.you_blockGraphTime
+        StatBlock.DISTANCE_GRAPH -> R.string.you_blockGraphDistance
         StatBlock.RECORDS_AND_WEIGHT -> R.string.you_blockRecords
     }

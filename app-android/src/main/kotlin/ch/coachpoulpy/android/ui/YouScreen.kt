@@ -190,13 +190,14 @@ private val StatsPeriod.label: Int
         StatsPeriod.ALL_TIME -> R.string.you_periodAll
     }
 
-/** The blocks that show, in the person's order: cards two to a row, the Weekly graphs full width between them. */
+/** The blocks that show, in the person's order: cards two to a row, each Weekly graph full width between them. */
 @Composable
 private fun StatCards(state: YouState) {
     val units = LocalUnitSystem.current
     val language = Locale.getDefault().language
     val sections = mutableListOf<@Composable () -> Unit>()
     var cards = mutableListOf<@Composable (Modifier) -> Unit>()
+    var emptyShown = false
     fun flushCards() {
         cards.chunked(2).forEach { row ->
             sections.add {
@@ -218,9 +219,11 @@ private fun StatCards(state: YouState) {
                 ).joinToString(" · ")
                 StatCard(stringResource(R.string.you_sessions), "${stats.sessions}", line, highlighted = true, modifier = modifier)
             }
-            StatBlock.WEEKLY_GRAPHS -> {
+            StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH -> {
                 flushCards()
-                sections.add { WeeklyGraphsCard(state.bars) }
+                val showEmpty = !emptyShown
+                emptyShown = true
+                sections.add { WeeklyGraphCard(choice.block, state.bars, showEmpty) }
             }
             StatBlock.RECORDS_AND_WEIGHT -> {
                 cards.add { modifier ->

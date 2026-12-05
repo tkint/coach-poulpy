@@ -8,42 +8,49 @@ private enum GraphColor {
     static let distancePast = Color(light: 0xB6C4D0, dark: 0x374555)
 }
 
-/// You's Weekly graphs: one card per chart, active time and distance, each with its own scale. A bar per day, week, month or
-/// year following the period, the current one last in the stronger colour. Each card has an info button at its top right with
-/// the notes; with no session in the period Poulpy's empty state replaces the cards.
-struct WeeklyGraphsCard: View {
+/// One of You's Weekly graphs, each its own block: the active time chart or the distance chart, in a card with its own scale.
+/// A bar per day, week, month or year following the period, the current one last in the stronger colour. The card has an info
+/// button at its top right with the notes. With no session in the period the block shows Poulpy's empty state when `showEmpty`
+/// (the first graph that shows) and nothing otherwise, so two graphs never repeat it.
+struct WeeklyGraphCard: View {
+    let block: StatBlock
     let bars: PeriodBars
+    let showEmpty: Bool
     @Environment(\.unitSystem) private var units
 
     var body: some View {
         let items = bars.bars
         if items.allSatisfy({ $0.sessions == 0 }) {
-            EmptyState(title: Text("you.graphsEmptyTitle"), message: Text("you.graphsEmptyBody"), image: "PoulpyMoodHappy")
+            if showEmpty {
+                EmptyState(title: Text("you.graphsEmptyTitle"), message: Text("you.graphsEmptyBody"), image: "PoulpyMoodHappy")
+            }
+        } else if block == StatBlock.timeGraph {
+            timeCard(items)
         } else {
-            cards(items)
+            distanceCard(items)
         }
     }
 
-    private func cards(_ items: [ChartBar]) -> some View {
-        let labels = items.map(barLabel)
+    private func timeCard(_ items: [ChartBar]) -> some View {
+        let topSeconds = ChartScale.shared.niceTopSeconds(seconds: items.map { $0.activeSeconds }.max() ?? 0)
+        return GraphCard(
+            heading: L("you.blockGraphTime"), title: L("you.graphsTime\(suffix)"), info: infoText, labels: items.map(barLabel),
+            values: items.map { Double($0.activeSeconds) }, top: Double(topSeconds),
+            tick: { compactTime(Int64($0)) }, empty: nil,
+            current: PoulpyColor.primary, past: GraphColor.timePast
+        )
+    }
+
+    private func distanceCard(_ items: [ChartBar]) -> some View {
         let unitName = Units.shared.distance(meters: 1000, system: units, decimals: 1).unit
         let distances = items.map { Units.shared.distance(meters: $0.distanceMeters, system: units, decimals: 1).value }
-        let topSeconds = ChartScale.shared.niceTopSeconds(seconds: items.map { $0.activeSeconds }.max() ?? 0)
-        return VStack(spacing: PoulpySpace.md) {
-            GraphCard(
-                title: L("you.graphsTime\(suffix)"), info: infoText, labels: labels,
-                values: items.map { Double($0.activeSeconds) }, top: Double(topSeconds),
-                tick: { compactTime(Int64($0)) }, empty: nil,
-                current: PoulpyColor.primary, past: GraphColor.timePast
-            )
-            GraphCard(
-                title: L("you.graphsDistance\(suffix) %@", unitName), info: infoText, labels: labels,
-                values: distances, top: ChartScale.shared.niceTop(value: distances.max() ?? 0),
-                tick: { $0.formatted(.number.precision(.fractionLength($0.truncatingRemainder(dividingBy: 1) == 0 ? 0 : 1))) },
-                empty: L("you.graphsNoDistance"),
-                current: GraphColor.distanceCurrent, past: GraphColor.distancePast
-            )
-        }
+        return GraphCard(
+            heading: L("you.blockGraphDistance"), title: L("you.graphsDistance\(suffix) %@", unitName), info: infoText, labels: items.map(barLabel),
+            values: distances, top: ChartScale.shared.niceTop(value: distances.max() ?? 0),
+            tick: { $0.formatted(.number.precision(.fractionLength($0.truncatingRemainder(dividingBy: 1) == 0 ? 0 : 1))) },
+            empty: L("you.graphsNoDistance"),
+            current: GraphColor.distanceCurrent, past: GraphColor.distancePast
+        )
     }
 
     private var infoText: String {
@@ -75,6 +82,7 @@ struct WeeklyGraphsCard: View {
 
 /// One chart in its own card: the title and the info button, then the plot, or [empty] when it has nothing to draw.
 private struct GraphCard: View {
+    let heading: String
     let title: String
     let info: String
     let labels: [String]
@@ -124,7 +132,7 @@ private struct GraphCard: View {
     /// The notes the card keeps out of sight: the span the bars cover and how to read them.
     private var infoBubble: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("you.blockGraphs").font(.poulpy(.subheadline).weight(.heavy))
+            Text(heading).font(.poulpy(.subheadline).weight(.heavy))
             Text(info).font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
         }
         .frame(width: 240, alignment: .leading)

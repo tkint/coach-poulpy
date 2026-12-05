@@ -135,15 +135,15 @@ struct YouView: View {
         var muted = false
     }
 
-    /// What You shows, in the person's order: cards two to a row, the Weekly graphs full width between them.
+    /// What You shows, in the person's order: cards two to a row, the each Weekly graph full width between them.
     private enum YouSection: Identifiable {
         case rows([Card])
-        case graphs
+        case graph(StatBlock, showEmpty: Bool)
 
         var id: String {
             switch self {
             case .rows(let cards): return cards.map(\.id).joined(separator: "+")
-            case .graphs: return "graphs"
+            case .graph(let block, _): return block.key
             }
         }
     }
@@ -152,6 +152,7 @@ struct YouView: View {
     private func cards(_ state: YouState) -> some View {
         var sections: [YouSection] = []
         var list: [Card] = []
+        var emptyShown = false
         func flush() {
             if !list.isEmpty { sections.append(.rows(list)) }
             list = []
@@ -162,9 +163,10 @@ struct YouView: View {
                 var parts = [activeTime(stats.activeSeconds)]
                 if stats.distanceMeters > 0 { parts.append(Units.shared.distance(meters: stats.distanceMeters, system: units, decimals: 1).text) }
                 list.append(Card(id: "sessions", label: L("you.sessions"), value: "\(stats.sessions)", line: parts.joined(separator: " · "), highlighted: true))
-            } else if choice.block == StatBlock.weeklyGraphs {
+            } else if choice.block == StatBlock.timeGraph || choice.block == StatBlock.distanceGraph {
                 flush()
-                sections.append(.graphs)
+                sections.append(.graph(choice.block, showEmpty: !emptyShown))
+                emptyShown = true
             } else {
                 list.append(weightCard(state.weight))
                 list.append(Card(
@@ -182,8 +184,8 @@ struct YouView: View {
         return VStack(spacing: PoulpySpace.md) {
             ForEach(sections) { section in
                 switch section {
-                case .graphs:
-                    WeeklyGraphsCard(bars: state.bars)
+                case .graph(let block, let showEmpty):
+                    WeeklyGraphCard(block: block, bars: state.bars, showEmpty: showEmpty)
                 case .rows(let cards):
                     let rows = stride(from: 0, to: cards.count, by: 2).map { Array(cards[$0..<min($0 + 2, cards.count)]) }
                     ForEach(rows, id: \.first!.id) { row in
@@ -311,7 +313,8 @@ struct EditStatisticsView: View {
 
     private func blockName(_ block: StatBlock) -> String {
         if block == StatBlock.sessionsAndTime { return L("you.blockSessions") }
-        if block == StatBlock.weeklyGraphs { return L("you.blockGraphs") }
+        if block == StatBlock.timeGraph { return L("you.blockGraphTime") }
+        if block == StatBlock.distanceGraph { return L("you.blockGraphDistance") }
         return L("you.blockRecords")
     }
 }

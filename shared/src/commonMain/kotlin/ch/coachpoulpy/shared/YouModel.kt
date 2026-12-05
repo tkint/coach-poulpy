@@ -31,8 +31,11 @@ enum class StatBlock(val key: String) {
     /** The Sessions card: how many, how long and how far. */
     SESSIONS_AND_TIME("sessions"),
 
-    /** Two bar charts of active minutes and distance, a bar per day, week, month or year following the period. */
-    WEEKLY_GRAPHS("graphs"),
+    /** The active time bar chart, a bar per day, week, month or year following the period. */
+    TIME_GRAPH("graphTime"),
+
+    /** The distance bar chart, a bar per day, week, month or year following the period. */
+    DISTANCE_GRAPH("graphDistance"),
 
     /** The Weight card, the longest run and the full octopuses. */
     RECORDS_AND_WEIGHT("records"),

@@ -45,6 +45,7 @@ import ch.coachpoulpy.shared.ChartScale
 import ch.coachpoulpy.shared.BarUnit
 import ch.coachpoulpy.shared.ChartBar
 import ch.coachpoulpy.shared.PeriodBars
+import ch.coachpoulpy.shared.StatBlock
 import ch.coachpoulpy.shared.Units
 import java.time.Instant
 import java.time.ZoneId
@@ -52,41 +53,44 @@ import java.time.format.TextStyle
 import java.util.Locale
 
 /**
- * You's Weekly graphs: one card per chart, active time and distance, each with its own scale. A bar per day, week, month or
- * year following the period, the current one last in the stronger colour. Each card has an info button at its top right with
- * the notes; with no session in the period Poulpy's empty state replaces the cards.
+ * One of You's Weekly graphs, each its own block: the active time chart or the distance chart, in a card with its own scale.
+ * A bar per day, week, month or year following the period, the current one last in the stronger colour. The card has an info
+ * button at its top right with the notes. With no session in the period the block shows Poulpy's empty state when [showEmpty]
+ * (the first graph that shows) and nothing otherwise, so two graphs never repeat it.
  */
 @Composable
-internal fun WeeklyGraphsCard(bars: PeriodBars, modifier: Modifier = Modifier) {
+internal fun WeeklyGraphCard(block: StatBlock, bars: PeriodBars, showEmpty: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
     val units = LocalUnitSystem.current
     if (bars.bars.all { it.sessions == 0 }) {
-        WeeklyGraphsEmpty(modifier)
+        if (showEmpty) WeeklyGraphsEmpty(modifier)
         return
     }
-    val context = LocalContext.current
-    val unitName = Units.distance(1000.0, units).unit
     val labels = bars.bars.map { barLabel(bars.unit, it) }
     val info = infoText(bars)
-    val topSeconds = ChartScale.niceTopSeconds(bars.bars.maxOf { it.activeSeconds })
-    val distances = bars.bars.map { Units.distance(it.distanceMeters, units, 1).value }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(PoulpySpace.md)) {
+    if (block == StatBlock.TIME_GRAPH) {
+        val context = LocalContext.current
         GraphCard(
+            heading = stringResource(R.string.you_blockGraphTime),
             title = stringResource(timeTitle(bars.unit)),
             info = info,
             bars = bars.bars,
             labels = labels,
             values = bars.bars.map { it.activeSeconds.toDouble() },
-            top = topSeconds.toDouble(),
+            top = ChartScale.niceTopSeconds(bars.bars.maxOf { it.activeSeconds }).toDouble(),
             tick = { compactTime(context, it.toLong()) },
             empty = null,
             current = colors.primary,
             past = if (dark) PoulpyPalette.Lagoon800 else PoulpyPalette.Lagoon300,
+            modifier = modifier,
         )
+    } else {
+        val distances = bars.bars.map { Units.distance(it.distanceMeters, units, 1).value }
         // Deep blue, not ember: ember is kept for Poulpy's grumpy side.
         GraphCard(
-            title = stringResource(distanceTitle(bars.unit), unitName),
+            heading = stringResource(R.string.you_blockGraphDistance),
+            title = stringResource(distanceTitle(bars.unit), Units.distance(1000.0, units).unit),
             info = info,
             bars = bars.bars,
             labels = labels,
@@ -96,6 +100,7 @@ internal fun WeeklyGraphsCard(bars: PeriodBars, modifier: Modifier = Modifier) {
             empty = stringResource(R.string.you_graphsNoDistance),
             current = if (dark) PoulpyPalette.Lagoon100 else PoulpyPalette.Lagoon800,
             past = if (dark) PoulpyPalette.Neutral700 else PoulpyPalette.Neutral300,
+            modifier = modifier,
         )
     }
 }
@@ -103,6 +108,7 @@ internal fun WeeklyGraphsCard(bars: PeriodBars, modifier: Modifier = Modifier) {
 /** One chart in its own card: the title and the info button, then the plot, or [empty] when it has nothing to draw. */
 @Composable
 private fun GraphCard(
+    heading: String,
     title: String,
     info: String,
     bars: List<ChartBar>,
@@ -113,11 +119,12 @@ private fun GraphCard(
     empty: String?,
     current: Color,
     past: Color,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     var infoOpen by remember { mutableStateOf(false) }
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(PoulpyRadius.lg),
         color = colors.surface,
         border = BorderStroke(1.dp, colors.outlineVariant),
@@ -131,7 +138,7 @@ private fun GraphCard(
                     }
                     DropdownMenu(expanded = infoOpen, onDismissRequest = { infoOpen = false }) {
                         Column(Modifier.widthIn(max = 240.dp).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(stringResource(R.string.you_blockGraphs), style = MaterialTheme.typography.titleSmall)
+                            Text(heading, style = MaterialTheme.typography.titleSmall)
                             Text(info, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                         }
                     }
