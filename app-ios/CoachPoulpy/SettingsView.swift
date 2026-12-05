@@ -523,6 +523,7 @@ private func quantityLabel(_ quantity: Quantity) -> String {
     case .cadence: return L("quantity.cadence")
     case .incline: return L("quantity.incline")
     case .energy: return L("quantity.energy")
+    case .steps: return L("quantity.steps")
     default: return L("quantity.power")
     }
 }

@@ -473,7 +473,8 @@
     "cadence": "Cadence",
     "incline": "Inclinaison",
     "energy": "Énergie",
-    "power": "Puissance"
+    "power": "Puissance",
+    "steps": "Pas"
   },
   "import": {
     "errorTitle": "Impossible d’ajouter cette séance",

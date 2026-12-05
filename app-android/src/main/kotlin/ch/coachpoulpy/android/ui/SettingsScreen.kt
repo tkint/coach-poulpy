@@ -438,6 +438,7 @@ private val Quantity.label: Int
         Quantity.INCLINE -> R.string.quantity_incline
         Quantity.ENERGY -> R.string.quantity_energy
         Quantity.POWER -> R.string.quantity_power
+        Quantity.STEPS -> R.string.quantity_steps
     }
 
 internal val DeviceKind?.label: Int

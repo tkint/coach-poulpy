@@ -473,7 +473,8 @@
     "cadence": "Cadence",
     "incline": "Incline",
     "energy": "Energy",
-    "power": "Power"
+    "power": "Power",
+    "steps": "Steps"
   },
   "import": {
     "errorTitle": "Can’t add this workout",
