@@ -508,7 +508,8 @@
     "updateRateValue": "{rate} / s",
     "gaps": "Trous",
     "gapsHint": "Aucune mesure pendant plus de 3 secondes",
-    "liveDataNone": "Connectez un appareil pour voir ce qu’il envoie. Les pas de votre téléphone apparaissent ici une fois autorisés."
+    "liveDataNone": "Connectez un appareil pour voir ce qu’il envoie.",
+    "stepsNotNow": "Plus tard"
   },
   "kind": {
     "treadmill": "Tapis de course",

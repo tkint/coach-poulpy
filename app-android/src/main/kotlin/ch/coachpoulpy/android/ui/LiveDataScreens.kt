@@ -8,8 +8,6 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -79,14 +77,6 @@ fun LiveDataScreen(graph: AppGraph, onBack: () -> Unit, onOpen: (DeviceRoute) ->
     val state by model.state.collectAsStateWithLifecycle()
     val units by graph.settings(AppPreferences(context)).state.collectAsStateWithLifecycle()
     val stride = model.stride.meters
-    var allowed by remember { mutableStateOf(PhonePedometer.allowed(context)) }
-    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        allowed = it
-        if (it) PhonePedometer.start(context, model)
-    }
-    LaunchedEffect(model) {
-        if (PhonePedometer.allowed(context)) PhonePedometer.start(context, model)
-    }
 
     SubPage(stringResource(R.string.devices_liveData), stringResource(R.string.devices_liveDataSub), onBack, topPadding = PoulpySpace.md, spacing = 12.dp) {
         state.liveData.forEach { card ->
@@ -99,27 +89,6 @@ fun LiveDataScreen(graph: AppGraph, onBack: () -> Unit, onOpen: (DeviceRoute) ->
             }
         }
         if (state.liveData.isEmpty()) Text(stringResource(R.string.devices_liveDataNone), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // Steps are always on the board: until physical activity is allowed, the card offers to allow it.
-        if (!allowed && state.liveData.none { it.quantity == Quantity.STEPS }) {
-            SourceCard(title = stringResource(R.string.quantity_steps), live = false, onHeader = null) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(PoulpyRadius.sm))
-                        .clickable(role = Role.Button) { permission.launch(Manifest.permission.ACTIVITY_RECOGNITION) }
-                        .heightIn(min = 52.dp)
-                        .padding(horizontal = PoulpySpace.md, vertical = PoulpySpace.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(PoulpySpace.md),
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.devices_pedometerSource), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold)
-                        Text(stringResource(R.string.devices_stepsPermission), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                    Text(stringResource(R.string.devices_stepsAllow), fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, color = MaterialTheme.colorScheme.primary)
-                }
-            }
-        }
     }
 }
 
@@ -396,18 +365,25 @@ internal fun age(seconds: Double): String = if (seconds < 60) decimal(seconds, 1
 
 /**
  * The phone's step counter, feeding the steps quantity. It counts from when it started listening this launch,
- * and only while the person allowed physical activity.
+ * and only while the person allowed physical activity, which Live asks for when a recording starts.
  * CLEANUP: #585 the count restarts with the app, not with each recording; tie it to Live's session when Live reports its start.
  */
 internal object PhonePedometer {
     private var listener: SensorEventListener? = null
     private var baseline: Int? = null
+    private var model: DevicesModel? = null
+
+    /** Whether Live already offered to allow it since the app opened, so a refusal is not asked again at once. */
+    var asked = false
 
     fun allowed(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
 
-    fun start(context: Context, model: DevicesModel) {
+    /** Starts counting when allowed; [devices] is kept so the permission answer can start it later with [start]. */
+    fun start(context: Context, devices: DevicesModel? = null) {
+        if (devices != null) model = devices
+        val model = model ?: return
         if (listener != null || !allowed(context)) return
         val manager = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val counter = manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return
