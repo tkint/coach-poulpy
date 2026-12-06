@@ -2,10 +2,9 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { screen } from '../screen'
 import screenLiveDataMain from './live-data-main.html?raw'
 import screenLiveDataMainActivityOff from './live-data-main-activity-off.html?raw'
-import screenSettingsLiveDataRow from './settings-live-data-row.html?raw'
 
-// Live data as the main screen of Settings, with the devices list one tap away (#585). Replaces the Devices row of
-// Settings and the Live data row of the devices list in "Devices and live data" once agreed.
+// Live data as the main screen behind the Settings row "Devices" (unchanged), with the devices list one tap away (#585).
+// Replaces the Live data row of the devices list in "Devices and live data" once agreed.
 const meta = {
   title: "Mobile/Screens/You/Live data as the main screen",
   tags: ['!autodocs', 'draft'],
@@ -23,9 +22,4 @@ export const LiveDataMain: Story = {
 export const LiveDataMainActivityOff: Story = {
   name: "Live data · phone activity off",
   ...screen(screenLiveDataMainActivityOff),
-}
-/** Settings: the Devices row becomes Live data, the page above. The devices list is reached from its bar. */
-export const SettingsLiveDataRow: Story = {
-  name: "Settings · Live data row",
-  ...screen(screenSettingsLiveDataRow),
 }
