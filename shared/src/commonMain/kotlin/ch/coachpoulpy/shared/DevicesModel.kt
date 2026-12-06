@@ -45,7 +45,8 @@ interface KeyValueStore {
 data class KnownDeviceUi(
     val key: String,
     val name: String,
-    val kind: DeviceKind,
+    /** Null: the device lists no service the app knows, so it is shown as unknown (and tried as a treadmill when connecting). */
+    val kind: DeviceKind?,
     val status: ConnectionStatus,
     val batteryPercent: Int?,
     /** Connects on its own when the app opens and the device is nearby. */
@@ -104,7 +105,7 @@ class DevicesModel(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
     private val clock: Clock = Clock.System,
 ) {
-    private data class Known(val key: String, val name: String, val kind: DeviceKind, val autoConnect: Boolean)
+    private data class Known(val key: String, val name: String, val kind: DeviceKind?, val autoConnect: Boolean)
 
     /** A connected (or connecting) device and what it last sent. */
     private inner class Link(val known: Known) {
@@ -290,7 +291,7 @@ class DevicesModel(
     fun add(key: String) {
         val device = found[key] ?: return
         if (known.none { it.key == key }) {
-            known = known + Known(key, device.name ?: key, device.kind ?: DeviceKind.TREADMILL, autoConnect = true)
+            known = known + Known(key, device.name ?: key, device.kind, autoConnect = true)
             saveKnown()
         }
         connect(key)
@@ -377,7 +378,8 @@ class DevicesModel(
         val link = Link(device)
         links[device.key] = link
         link.seen += defaults(device.kind)
-        if (device.kind == DeviceKind.TREADMILL) {
+        // An unknown device is tried as a treadmill: some machines list FTMS only once connected.
+        if (device.kind == null || device.kind == DeviceKind.TREADMILL) {
             val connection = TreadmillConnection(bleLink, scope)
             link.treadmill = connection
             link.jobs = listOf(
@@ -392,7 +394,7 @@ class DevicesModel(
             )
             connection.start()
         } else {
-            val connection = SensorConnection(bleLink, device.kind, scope)
+            val connection = SensorConnection(bleLink, checkNotNull(device.kind), scope)
             link.sensor = connection
             link.jobs = listOf(
                 scope.launch { connection.state.collect { onState(link, it) } },
@@ -517,11 +519,12 @@ class DevicesModel(
             ?: candidates.minByOrNull { priority(quantity, it.known.kind) }
     }
 
-    private fun priority(quantity: Quantity, kind: DeviceKind) = when (quantity) {
+    /** Lower wins; an unknown device comes last. */
+    private fun priority(quantity: Quantity, kind: DeviceKind?) = when (quantity) {
         Quantity.SPEED, Quantity.CADENCE -> listOf(DeviceKind.FOOT_POD, DeviceKind.TREADMILL, DeviceKind.HEART_RATE)
         Quantity.HEART_RATE -> listOf(DeviceKind.HEART_RATE, DeviceKind.TREADMILL, DeviceKind.FOOT_POD)
         else -> listOf(DeviceKind.TREADMILL, DeviceKind.FOOT_POD, DeviceKind.HEART_RATE)
-    }.indexOf(kind)
+    }.indexOf(kind).let { if (it < 0) Int.MAX_VALUE else it }
 
     private fun treadmillBelt(): BeltStatus =
         links.values.firstOrNull { it.known.kind == DeviceKind.TREADMILL && it.status == ConnectionStatus.CONNECTED }?.belt
@@ -642,7 +645,7 @@ class DevicesModel(
         return memory.getString(KNOWN).orEmpty().lines().mapNotNull { line ->
             val parts = line.split('\t', limit = 4)
             if (parts.size < 4) return@mapNotNull null
-            val kind = DeviceKind.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
+            val kind = if (parts[0] == UNKNOWN) null else DeviceKind.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
             Known(key = parts[2], name = parts[3], kind = kind, autoConnect = parts[1] == "auto")
         }
     }
@@ -651,7 +654,7 @@ class DevicesModel(
 
     /** One line per device, tab-separated, the name last since it is the only free text. */
     private fun encode(devices: List<Known>) =
-        devices.joinToString("\n") { "${it.kind.name}\t${if (it.autoConnect) "auto" else "manual"}\t${it.key}\t${it.name.replace('\n', ' ')}" }
+        devices.joinToString("\n") { "${it.kind?.name ?: UNKNOWN}\t${if (it.autoConnect) "auto" else "manual"}\t${it.key}\t${it.name.replace('\n', ' ')}" }
 
     /** Callback form of [state] for Swift. Returns a handle to stop watching. */
     fun watch(onChange: (DevicesUiState) -> Unit): Cancellable = state.watchIn(scope, onChange)
@@ -674,7 +677,10 @@ class DevicesModel(
 
         private fun sourceKey(quantity: Quantity) = "devices.source.${quantity.name}"
 
-        private fun defaults(kind: DeviceKind) = when (kind) {
+        private const val UNKNOWN = "UNKNOWN"
+
+        private fun defaults(kind: DeviceKind?) = when (kind) {
+            null -> emptySet()
             DeviceKind.TREADMILL -> setOf(Quantity.SPEED)
             DeviceKind.FOOT_POD -> setOf(Quantity.SPEED, Quantity.CADENCE)
             DeviceKind.HEART_RATE -> setOf(Quantity.HEART_RATE)

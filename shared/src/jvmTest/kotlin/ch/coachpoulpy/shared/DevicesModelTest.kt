@@ -3,6 +3,8 @@ package ch.coachpoulpy.shared
 import ch.coachpoulpy.device.ftms.FoundDevice
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.runCurrent
@@ -52,5 +54,25 @@ class DevicesModelTest {
         devices.startScan()
         runCurrent()
         assertEquals(listOf("BAND", "AA:BB", "TV"), devices.state.value.found.map { it.key })
+    }
+
+    @Test
+    fun aDeviceListingNoKnownServiceIsAddedAsUnknownNotAsATreadmill() = runTest {
+        val central = FakeCentral()
+        val advertisements = Channel<FoundDevice>(Channel.UNLIMITED)
+        central.advertisements = advertisements.receiveAsFlow()
+        val memory = MemoryStore()
+        val devices = DevicesModel(central, memory, backgroundScope)
+        devices.startScan()
+        advertisements.send(FoundDevice("WATCH", "fenix 7 Pro", -50, false))
+        runCurrent()
+        devices.add("WATCH")
+        runCurrent()
+        assertNull(devices.state.value.known.single().kind)
+        assertFalse(devices.hasTreadmill)
+
+        // It stays unknown after a restart, and does not take the place of a treadmill.
+        val again = DevicesModel(central, memory, backgroundScope)
+        assertNull(again.state.value.known.single().kind)
     }
 }
