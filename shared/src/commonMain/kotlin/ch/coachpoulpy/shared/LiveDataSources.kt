@@ -178,3 +178,51 @@ internal object Sharing {
     fun silent(connectedAt: Instant, lastReading: Instant?, now: Instant): Boolean =
         now - (lastReading ?: connectedAt) > GRACE
 }
+
+/** What a row of a live data card stands for. */
+enum class RowKind { AUTOMATIC, DEVICE, PHONE_PEDOMETER, CADENCE_ESTIMATE }
+
+/** How a number was obtained: read from a device or sensor, or calculated from another number. */
+enum class Origin { MEASURED, CALCULATED }
+
+/**
+ * One choice in a live data card. [key] is what [DevicesModel.setSource] takes: a device key, [DevicesModel.PEDOMETER]
+ * or [DevicesModel.ESTIMATE]; null for the automatic row, whose [name] and [via] say what it picks right now.
+ * [value] is in the quantity's base unit (km/h, bpm, spm, %, kcal, W, steps); the apps convert it.
+ */
+data class SourceRowUi(
+    val kind: RowKind,
+    val key: String?,
+    val name: String,
+    val origin: Origin,
+    val value: Double?,
+    /** Seconds since the last reading, null before the first. */
+    val ageSeconds: Double?,
+    val selected: Boolean,
+    /** For the automatic row: the kind of the row it picks. */
+    val via: RowKind? = null,
+)
+
+/** One card of Settings › Live data: every source of a number, one of them picked. */
+data class LiveDataCardUi(
+    val quantity: Quantity,
+    val rows: List<SourceRowUi>,
+    /** Several sources: the card opens a details screen to compare them. */
+    val hasDetails: Boolean,
+)
+
+/** A source's values over the last [LiveDataDetailsUi.WINDOW_SECONDS] seconds, oldest first, for the comparison chart. */
+data class SourceSeriesUi(val key: String, val name: String, val chosen: Boolean, val points: List<SourceSample>)
+
+data class LiveDataDetailsUi(
+    val card: LiveDataCardUi,
+    val series: List<SourceSeriesUi>,
+    /** Between the two sources that disagree most right now. */
+    val gap: BiggestGap?,
+    val strideMeters: Double?,
+    val strideCalibrated: Boolean,
+) {
+    companion object {
+        const val WINDOW_SECONDS = 60
+    }
+}

@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import ch.coachpoulpy.android.R
 import ch.coachpoulpy.core.model.WorkoutFormat
 import ch.coachpoulpy.shared.AppGraph
+import ch.coachpoulpy.shared.Quantity
 
 private enum class Tab(@StringRes val label: Int, val icon: ImageVector) {
     HOME(R.string.tab_home, Lucide.House),
@@ -49,6 +50,9 @@ fun CoachPoulpyRoot(
     accountLink: String? = null,
     onAccountLinkOpened: () -> Unit = {},
 ) {
+    // The phone's step counter feeds the steps quantity once the person allowed physical activity (asked on Live data).
+    val appContext = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { PhonePedometer.start(appContext, graph.devices(AppPreferences(appContext))) }
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var libraryView by rememberSaveable { mutableStateOf(LibraryView.WORKOUTS) }
     var route by rememberSaveable { mutableStateOf<Route?>(null) }
@@ -205,7 +209,8 @@ fun CoachPoulpyRoot(
                     onOpen = { device ->
                         route = when (device) {
                             DeviceRoute.Add -> "device-add"
-                            DeviceRoute.Sources -> "device-sources"
+                            DeviceRoute.LiveData -> "live-data"
+                            is DeviceRoute.LiveDataDetails -> "live-data:${device.quantity.name}"
                             is DeviceRoute.Device -> "device:${device.key}"
                         }
                     },
@@ -253,7 +258,12 @@ fun CoachPoulpyRoot(
         }
         "achievements" -> Scaffold { padding -> AchievementsScreen(graph, language, onBack = close, modifier = Modifier.padding(padding)) }
         "device-add" -> DeviceAddScreen(graph, onBack = close)
-        "device-sources" -> DataSourcesScreen(graph, onBack = close)
+        "live-data" -> LiveDataScreen(graph, onBack = close, onOpen = { target ->
+            if (target is DeviceRoute.LiveDataDetails) {
+                back = current
+                route = "live-data:${target.quantity.name}"
+            }
+        })
         else -> {
             val (kind, arg) = current.split(':', limit = 2)
             when (kind) {
@@ -308,7 +318,8 @@ fun CoachPoulpyRoot(
                     },
                     onClose = close,
                 )
-                "device" -> DeviceScreen(graph, key = arg, onBack = close, onSources = { route = "device-sources" })
+                "device" -> DeviceScreen(graph, key = arg, onBack = close)
+                "live-data" -> LiveDataDetailsScreen(graph, Quantity.valueOf(arg), onBack = close)
                 else -> LaunchedEffect(current) { close() }
             }
         }

@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -120,7 +122,13 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
      * leaving a tab mid-walk keeps the devices connected and the recording going.
      */
     fun devices(memory: KeyValueStore): DevicesModel =
-        devicesModel ?: DevicesModel(KableCentral(), memory).also { devicesModel = it }
+        devicesModel ?: DevicesModel(KableCentral(), memory).also { devices ->
+            devicesModel = devices
+            // The stride length follows the profile height.
+            store.bodyMeasurements(BodyMetric.HEIGHT)
+                .onEach { log -> devices.setHeight(log.maxByOrNull { it.day }?.value) }
+                .launchIn(CoroutineScope(SupervisorJob() + Dispatchers.Main))
+        }
 
     /** Live once a screen has opened it, for what follows its recording outside the screens, such as Android's notification. */
     val liveIfCreated: LiveModel? get() = liveModel
