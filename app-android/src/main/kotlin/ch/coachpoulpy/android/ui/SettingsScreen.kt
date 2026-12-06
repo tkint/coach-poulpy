@@ -119,17 +119,16 @@ internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit)
     state.known.forEach { device ->
         KnownRow(device, onClick = { onOpen(DeviceRoute.Device(device.key)) }, onConnect = { bluetooth.whenReady { model.connect(device.key) } })
     }
-    if (state.liveData.isNotEmpty()) {
-        OutlinedSurface(onClick = { onOpen(DeviceRoute.LiveData) }) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Lucide.SlidersHorizontal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.size(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.devices_liveData), fontWeight = FontWeight.ExtraBold)
-                    Text(stringResource(R.string.devices_liveDataHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    // Always there once a device is added: what it sends shows when it connects.
+    OutlinedSurface(onClick = { onOpen(DeviceRoute.LiveData) }) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Lucide.SlidersHorizontal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.devices_liveData), fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.devices_liveDataHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

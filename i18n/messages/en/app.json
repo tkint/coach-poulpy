@@ -507,7 +507,8 @@
     "updateRate": "Update rate",
     "updateRateValue": "{rate} / s",
     "gaps": "Gaps",
-    "gapsHint": "No reading for more than 3 seconds"
+    "gapsHint": "No reading for more than 3 seconds",
+    "liveDataNone": "Connect a device to see what it sends. Steps from your phone show here once allowed."
   },
   "kind": {
     "treadmill": "Treadmill",

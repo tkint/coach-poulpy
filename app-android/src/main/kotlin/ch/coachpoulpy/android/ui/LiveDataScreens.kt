@@ -98,6 +98,7 @@ fun LiveDataScreen(graph: AppGraph, onBack: () -> Unit, onOpen: (DeviceRoute) ->
                 card.rows.forEach { row -> SourceRow(card.quantity, row, units.units, stride) { model.setSource(card.quantity, row.key) } }
             }
         }
+        if (state.liveData.isEmpty()) Text(stringResource(R.string.devices_liveDataNone), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // Steps are always on the board: until physical activity is allowed, the card offers to allow it.
         if (!allowed && state.liveData.none { it.quantity == Quantity.STEPS }) {
             SourceCard(title = stringResource(R.string.quantity_steps), live = false, onHeader = null) {
