@@ -75,7 +75,10 @@ data class DevicesUiState(
     val scanning: Boolean = false,
     val found: List<FoundDeviceUi> = emptyList(),
     val error: String? = null,
-    /** Only quantities that more than one added device measures: the others have nothing to choose. */
+    /**
+     * Only quantities that more than one added device measures: the others have nothing to choose.
+     * CLEANUP: #591 the old Data sources screen on iOS still reads this; drop it with that screen, [KnownDeviceUi.usedFor] and [KnownDeviceUi.provides] if unused.
+     */
     val sources: List<SourceUi> = emptyList(),
     val connectedCount: Int = 0,
     /**
