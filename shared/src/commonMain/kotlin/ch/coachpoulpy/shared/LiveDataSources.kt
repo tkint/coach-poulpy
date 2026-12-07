@@ -180,14 +180,14 @@ internal object Sharing {
 }
 
 /** What a row of a live data card stands for. */
-enum class RowKind { AUTOMATIC, DEVICE, PHONE_PEDOMETER, CADENCE_ESTIMATE }
+enum class RowKind { AUTOMATIC, DEVICE, PHONE_PEDOMETER, CADENCE_ESTIMATE, HEALTH_APP }
 
 /** How a number was obtained: read from a device or sensor, or calculated from another number. */
 enum class Origin { MEASURED, CALCULATED }
 
 /**
- * One choice in a live data card. [key] is what [DevicesModel.setSource] takes: a device key, [DevicesModel.PEDOMETER]
- * or [DevicesModel.ESTIMATE]; null for the automatic row, whose [name] and [via] say what it picks right now.
+ * One choice in a live data card. [key] is what [DevicesModel.setSource] takes: a device key, [DevicesModel.PEDOMETER],
+ * [DevicesModel.ESTIMATE] or [DevicesModel.HEALTH_APP]; null for the automatic row, whose [name] and [via] say what it picks right now.
  * [value] is in the quantity's base unit (km/h, bpm, spm, %, kcal, W, steps); the apps convert it.
  */
 data class SourceRowUi(

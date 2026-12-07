@@ -20,7 +20,8 @@ struct WeeklyGraphCard: View {
 
     var body: some View {
         let items = bars.bars
-        if items.allSatisfy({ $0.sessions == 0 }) {
+        // The steps chart also has the steps counted outside sessions.
+        if items.allSatisfy({ $0.sessions == 0 && (block != StatBlock.stepsGraph || $0.steps == 0) }) {
             if showEmpty {
                 EmptyState(title: Text("you.graphsEmptyTitle"), message: Text("you.graphsEmptyBody"), image: "PoulpyMoodHappy")
             }

@@ -7,6 +7,19 @@ import android.content.ActivityNotFoundException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -304,20 +317,93 @@ fun StepsScreen(graph: AppGraph, onBack: () -> Unit, onSource: () -> Unit, modif
                 val title = stringResource(chartTitle(chart.unit))
                 Text(title, style = MaterialTheme.typography.labelLarge)
                 val values = chart.steps.map { it.toDouble() }
-                BarPlot(
+                LinePlot(
                     title = title,
                     labels = chart.labels(),
                     values = values,
                     top = ChartScale.niceTop(values.maxOrNull()?.takeIf { it > 0 } ?: 1.0),
                     tick = { compactCount(it) },
-                    current = colors.primary,
-                    past = if (dark) PoulpyPalette.Lagoon800 else PoulpyPalette.Lagoon300,
+                    line = colors.primary,
+                    fill = if (dark) PoulpyPalette.Lagoon800 else PoulpyPalette.Lagoon300,
                     currentIndex = chart.currentIndex,
                     labelEvery = if (chart.unit == StepsBarUnit.HOUR) 1 else if (chart.steps.size > 12) 7 else 1,
                 )
             }
         }
         SourceRow(state.stepsSource, onSource)
+    }
+}
+
+/**
+ * The Steps chart as a line: a point per hour, day or month up to now's, joined, with a light fill under it and now's
+ * point marked. The scale and the labels are laid out as in the weekly graphs, each label under its point.
+ */
+@Composable
+private fun LinePlot(
+    title: String,
+    labels: List<String>,
+    values: List<Double>,
+    top: Double,
+    tick: (Double) -> String,
+    line: Color,
+    fill: Color,
+    currentIndex: Int,
+    labelEvery: Int,
+) {
+    val colors = MaterialTheme.colorScheme
+    val plotHeight = 96.dp
+    val scaleWidth = 44.dp
+    val grid = colors.outlineVariant
+    val surface = colors.surface
+    val shown = values.take(currentIndex + 1)
+    val description = shown.indices.joinToString { "${labels[it]}: ${tick(shown[it])}" }
+    Column(Modifier.clearAndSetSemantics { contentDescription = "$title. $description" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(Modifier.width(scaleWidth).height(plotHeight), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.SpaceBetween) {
+                listOf(top, top / 2, 0.0).forEach { value ->
+                    Text(tick(value), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, softWrap = false)
+                }
+            }
+            Canvas(Modifier.weight(1f).height(plotHeight)) {
+                listOf(0f, 0.5f, 1f).forEach { fraction ->
+                    val y = size.height * fraction
+                    drawLine(grid, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                }
+                if (shown.isEmpty()) return@Canvas
+                val step = size.width / values.size
+                val points = shown.mapIndexed { index, v ->
+                    Offset(step * (index + 0.5f), size.height * (1f - (v / top).toFloat().coerceIn(0f, 1f)))
+                }
+                val path = Path().apply {
+                    moveTo(points.first().x, points.first().y)
+                    points.drop(1).forEach { lineTo(it.x, it.y) }
+                }
+                val area = Path().apply {
+                    addPath(path)
+                    lineTo(points.last().x, size.height)
+                    lineTo(points.first().x, size.height)
+                    close()
+                }
+                drawPath(area, fill.copy(alpha = 0.5f))
+                drawPath(path, line, style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawCircle(surface, radius = 6.dp.toPx(), center = points.last())
+                drawCircle(line, radius = 4.dp.toPx(), center = points.last())
+            }
+        }
+        Row(Modifier.padding(start = scaleWidth + 8.dp)) {
+            labels.forEachIndexed { index, label ->
+                Text(
+                    if ((labels.lastIndex - index) % labelEvery == 0) label else "",
+                    modifier = Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
+                    softWrap = false,
+                    textAlign = TextAlign.Center,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+        }
     }
 }
 

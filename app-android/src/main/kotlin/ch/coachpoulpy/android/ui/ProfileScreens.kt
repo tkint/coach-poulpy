@@ -114,6 +114,9 @@ enum class SettingsPage(val parent: SettingsPage?) {
     DATA_SOURCES(DEVICES),
     EDIT_STATISTICS(HUB),
     STEPS(HUB),
+
+    /** Data sources opened from the Steps page's Source row, so going back returns there. */
+    STEPS_SOURCES(STEPS),
 }
 
 /**

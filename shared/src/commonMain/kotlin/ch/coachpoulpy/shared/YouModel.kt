@@ -8,10 +8,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -37,7 +39,7 @@ enum class StatBlock(val key: String) {
     /** The distance bar chart, a bar per day, month or year following the period. */
     DISTANCE_GRAPH("graphDistance"),
 
-    /** The steps bar chart, a bar per day, month or year following the period; sessions without a steps count add none. */
+    /** The steps bar chart, a bar per day, month or year following the period: the steps counted through the day where Today has them, else the sessions' steps. */
     STEPS_GRAPH("graphSteps"),
 
     /** The Weight card, the longest run and the full octopuses. */
@@ -98,7 +100,8 @@ data class PeriodBars(val unit: BarUnit, val bars: List<ChartBar>) {
     companion object {
         val EMPTY = PeriodBars(BarUnit.DAY, emptyList())
 
-        fun of(rows: List<SessionRow>, period: StatsPeriod, now: Instant, zone: TimeZone): PeriodBars {
+        /** [dailySteps] are the steps Today counted each day; a bar with none of those days takes its sessions' steps. */
+        fun of(rows: List<SessionRow>, period: StatsPeriod, now: Instant, zone: TimeZone, dailySteps: Map<LocalDate, Long> = emptyMap()): PeriodBars {
             val today = now.toLocalDateTime(zone).date
             val days = rows.map { Instant.fromEpochMilliseconds(it.startedAtMillis).toLocalDateTime(zone).date to it }
                 .filter { (day, _) -> day <= today }
@@ -117,13 +120,15 @@ data class PeriodBars(val unit: BarUnit, val bars: List<ChartBar>) {
             }
             val starts = generateSequence(firstStart) { next(unit, it) }.takeWhile { it <= currentStart }.toList()
             val bars = starts.map { start ->
-                val inBar = days.filter { (day, _) -> startOf(unit, day) == startOf(unit, start) && (unit != BarUnit.DAY || day == start) }.map { it.second }
+                fun covers(day: LocalDate) = startOf(unit, day) == startOf(unit, start) && (unit != BarUnit.DAY || day == start)
+                val inBar = days.filter { (day, _) -> covers(day) }.map { it.second }
+                val counted = dailySteps.filterKeys { covers(it) && it <= today }
                 ChartBar(
                     startMillis = start.atStartOfDayIn(zone).toEpochMilliseconds(),
                     sessions = inBar.size,
                     activeSeconds = inBar.sumOf { it.activeSeconds },
                     distanceMeters = inBar.sumOf { it.distanceMeters ?: 0.0 },
-                    steps = inBar.sumOf { (it.estimatedSteps ?: 0).toLong() },
+                    steps = if (counted.isNotEmpty()) counted.values.sum() else inBar.sumOf { (it.estimatedSteps ?: 0).toLong() },
                 )
             }
             return PeriodBars(unit, bars)
@@ -196,6 +201,8 @@ class YouModel internal constructor(
     private val history: HistoryModel,
     store: LocalStore,
     private val memory: KeyValueStore,
+    /** The steps Today counted each day, for the steps chart. */
+    dailySteps: Flow<Map<LocalDate, Long>> = flowOf(emptyMap()),
     private val clock: Clock = Clock.System,
     private val zone: TimeZone = TimeZone.currentSystemDefault(),
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
@@ -203,7 +210,7 @@ class YouModel internal constructor(
     private val period = MutableStateFlow(StatsPeriod.DAYS_30)
     private val blocks = MutableStateFlow(StatBlocks.parse(memory.getString(StatBlocks.KEY)))
 
-    val state: StateFlow<YouState> = combine(history.state, store.bodyMeasurements(BodyMetric.WEIGHT), period, blocks) { past, weights, period, blocks ->
+    val state: StateFlow<YouState> = combine(history.state, store.bodyMeasurements(BodyMetric.WEIGHT), period, blocks, dailySteps) { past, weights, period, blocks, steps ->
         val now = clock.now()
         val today = clock.todayIn(zone)
         val latest = weights.maxByOrNull { it.day }
@@ -211,7 +218,7 @@ class YouModel internal constructor(
             loaded = past.loaded,
             period = period,
             stats = PeriodStats.of(past.sessions, period, now, zone),
-            bars = PeriodBars.of(past.sessions, period, now, zone),
+            bars = PeriodBars.of(past.sessions, period, now, zone, steps),
             weight = latest?.let { WeightNow(it.value, latest.day.daysUntil(today).coerceAtLeast(0)) },
             fullOctopuses = past.fullOctopuses,
             tentaclesLit = past.tentaclesLit,

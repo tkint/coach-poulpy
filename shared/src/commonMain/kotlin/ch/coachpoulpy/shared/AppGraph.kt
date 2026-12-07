@@ -84,7 +84,8 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
     fun history(languageCode: String) = HistoryModel(store, languageCode)
 
     /** You's Statistics: the sessions of a period, the latest weight, Poulpy's tentacles and the blocks shown. */
-    fun you(languageCode: String, memory: KeyValueStore) = YouModel(history(languageCode), store, memory)
+    fun you(languageCode: String, memory: KeyValueStore) =
+        YouModel(history(languageCode), store, memory, today(memory).state.map { it.stepsByDay }.distinctUntilChanged())
 
     /** The picture to share for a finished session of the history, the same one as straight after the session. */
     fun sessionShareCard(sessionId: String, units: UnitSystem, languageCode: String): ShareCard? =

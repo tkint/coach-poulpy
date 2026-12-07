@@ -1,6 +1,7 @@
 package ch.coachpoulpy.shared
 
 import kotlin.test.Test
+import kotlinx.datetime.toLocalDateTime
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Instant
@@ -112,6 +113,15 @@ class YouModelTest {
     @Test
     fun eachGraphIsItsOwnBlockAfterSessionsAndTimeByDefault() {
         assertEquals(listOf(StatBlock.SESSIONS_AND_TIME, StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH, StatBlock.STEPS_GRAPH, StatBlock.RECORDS_AND_WEIGHT), StatBlocks.DEFAULT.map { it.block })
+    }
+
+    @Test
+    fun theStepsChartTakesTheStepsCountedThroughTheDayOverTheSessionsSteps() {
+        val today = now.toLocalDateTime(zone).date
+        val bars = PeriodBars.of(rows, StatsPeriod.DAYS_7, now, zone, mapOf(today to 8000L)).bars
+        assertEquals(8000L, bars.last().steps)
+        // A day Today didn't count keeps its sessions' steps, none here.
+        assertEquals(0L, bars.first().steps)
     }
 
     @Test

@@ -96,9 +96,9 @@ fun SettingsScreen(
         SettingsPage.WEIGHT -> BodyScreen(graph, BodyMetric.WEIGHT, language, up, modifier)
         SettingsPage.HEIGHT -> BodyScreen(graph, BodyMetric.HEIGHT, language, up, modifier)
         SettingsPage.DEVICES -> DevicesPage(graph, up, onOpen, onDataSources = { onPage(SettingsPage.DATA_SOURCES) }, modifier)
-        SettingsPage.DATA_SOURCES -> LiveDataScreen(graph, up, onOpen, modifier)
+        SettingsPage.DATA_SOURCES, SettingsPage.STEPS_SOURCES -> LiveDataScreen(graph, up, onOpen, modifier)
         SettingsPage.EDIT_STATISTICS -> EditStatisticsScreen(graph, language, up, modifier)
-        SettingsPage.STEPS -> StepsScreen(graph, up, onSource = { onOpen(DeviceRoute.LiveDataDetails(Quantity.STEPS)) }, modifier)
+        SettingsPage.STEPS -> StepsScreen(graph, up, onSource = { onPage(SettingsPage.STEPS_SOURCES) }, modifier)
     }
 }
 

@@ -169,6 +169,17 @@ class DevicesModel(
         publish()
     }
 
+    private var healthSteps: Pair<Long, Instant>? = null
+
+    /**
+     * Today's steps from a connected health app (Health Connect, Apple Health), or null when none is: the steps card
+     * lists it, so the steps always have a source to show even with no device or pedometer.
+     */
+    fun reportHealthSteps(steps: Long?) {
+        healthSteps = steps?.let { it to clock.now() }
+        publish()
+    }
+
     /** Restarts the steps counts, for a new session. */
     fun resetSteps() {
         cadenceSteps.reset()
@@ -590,6 +601,9 @@ class DevicesModel(
             if (cadenceLink != null) {
                 rows += SourceRowUi(RowKind.CADENCE_ESTIMATE, ESTIMATE, "", Origin.CALCULATED, cadenceSteps.steps.toDouble(), seconds(cadenceLink.lastAt), false)
             }
+            healthSteps?.let { (count, at) ->
+                rows += SourceRowUi(RowKind.HEALTH_APP, HEALTH_APP, "", Origin.MEASURED, count.toDouble(), seconds(at), false)
+            }
         } else {
             links.values.filter { it.status == ConnectionStatus.CONNECTED && quantity in it.seen }.forEach { link ->
                 val m = link.latest
@@ -668,6 +682,7 @@ class DevicesModel(
         /** Source keys of the steps card that are not devices. */
         const val PEDOMETER = "pedometer"
         const val ESTIMATE = "estimate"
+        const val HEALTH_APP = "health"
         private const val KNOWN = "devices.known"
         private const val OLD_KEY = "treadmill.key"
         private const val OLD_NAME = "treadmill.name"

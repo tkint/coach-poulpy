@@ -477,6 +477,7 @@
     "pedometerDetail": "Measured · live · only while you carry the phone",
     "estimateSource": "Estimate from cadence",
     "estimateDetail": "Calculated · live · {stride} stride",
+    "healthDetail": "Measured · all day, by your other apps",
     "stepsPermission": "Allow physical activity so Poulpy can count your steps.",
     "stepsAllow": "Allow",
     "strideTitle": "Stride length",

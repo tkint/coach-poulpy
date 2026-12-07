@@ -108,6 +108,7 @@ class TodayModel(
     /** What the health app has for today, read by the app; null when none is connected. */
     fun reportHealth(day: HealthDay?) {
         health.value = day
+        devices.reportHealthSteps(day?.let { TodaySteps.of(it.hours, now()).total })
     }
 
     val state: StateFlow<TodayState> = combine(
@@ -142,7 +143,7 @@ class TodayModel(
 
     companion object {
         /** The steps source when a health app (Health Connect, Apple Health) counts them. */
-        const val HEALTH = "health"
+        const val HEALTH = DevicesModel.HEALTH_APP
     }
 }
 

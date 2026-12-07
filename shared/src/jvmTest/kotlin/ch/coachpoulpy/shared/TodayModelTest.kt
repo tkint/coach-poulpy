@@ -15,6 +15,7 @@ import kotlinx.datetime.toInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class TodayModelTest {
     private val day = LocalDate(2026, 12, 7)
@@ -90,6 +91,18 @@ class TodayModelTest {
         assertEquals(5000, state.steps!!.total)
         assertEquals(300, state.energyKcal)
         assertEquals(54, state.restingHeartRate)
+    }
+
+    @Test
+    fun aHealthAppIsAStepsSourceUntilItIsGone() = runTest {
+        val devices = DevicesModel(FakeCentral(), MemoryStore(), backgroundScope)
+        val today = TodayModel(LocalStore(DriverFactory()), devices, backgroundScope, clockAt(at(10))) { TimeZone.UTC }
+        today.reportHealth(HealthDay(listOf(StepHour(day, 8, 5000)), mapOf(day to 5000L), null, null, null))
+        val row = devices.state.value.liveData.single { it.quantity == Quantity.STEPS }.rows.single()
+        assertEquals(RowKind.HEALTH_APP, row.kind)
+        assertEquals(5000.0, row.value)
+        today.reportHealth(null)
+        assertTrue(devices.state.value.liveData.none { it.quantity == Quantity.STEPS })
     }
 
     @Test

@@ -250,6 +250,7 @@ private fun SourceRowUi.title(): String = when (kind) {
     RowKind.DEVICE -> name
     RowKind.PHONE_PEDOMETER -> stringResource(R.string.devices_pedometerSource)
     RowKind.CADENCE_ESTIMATE -> stringResource(R.string.devices_estimateSource)
+    RowKind.HEALTH_APP -> stringResource(R.string.you_healthConnect)
 }
 
 @Composable
@@ -258,11 +259,13 @@ private fun SourceRowUi.detail(stride: Double?): String? = when (kind) {
         RowKind.DEVICE -> name
         RowKind.PHONE_PEDOMETER -> stringResource(R.string.devices_pedometerSource)
         RowKind.CADENCE_ESTIMATE -> stringResource(R.string.devices_estimateSource)
+        RowKind.HEALTH_APP -> stringResource(R.string.you_healthConnect)
         else -> null
     }
     RowKind.DEVICE -> ageSeconds?.let { stringResource(R.string.devices_ageMeasured, age(it)) } ?: stringResource(R.string.devices_waitingMeasured)
     RowKind.PHONE_PEDOMETER -> stringResource(R.string.devices_pedometerDetail)
     RowKind.CADENCE_ESTIMATE -> stringResource(R.string.devices_estimateDetail, stride?.let { stride(it) } ?: "—")
+    RowKind.HEALTH_APP -> stringResource(R.string.devices_healthDetail)
 }
 
 @Composable
@@ -334,6 +337,7 @@ private fun CompareChart(details: LiveDataDetailsUi, units: UnitSystem) {
 private fun ch.coachpoulpy.shared.SourceSeriesUi.label(): String = when (key) {
     DevicesModel.PEDOMETER -> stringResource(R.string.devices_pedometerSource)
     DevicesModel.ESTIMATE -> stringResource(R.string.devices_estimateSource)
+    DevicesModel.HEALTH_APP -> stringResource(R.string.you_healthConnect)
     else -> name
 }
 
