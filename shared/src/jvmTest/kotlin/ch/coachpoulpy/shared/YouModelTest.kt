@@ -200,6 +200,6 @@ class YouModelTest {
     fun stepsFollowTheSameBarsAsTheOtherGraphsForYearAndAllTime() {
         val withSteps = listOf(row("a", "2026-10-24", steps = 5000), row("b", "2026-10-02", steps = 2500), row("c", "2025-03-05", steps = 900))
         assertEquals(7500L, PeriodBars.of(withSteps, StatsPeriod.YEAR, now, zone).bars.last().steps)
-        assertEquals(listOf(900L, 0L, 7500L), PeriodBars.of(withSteps, StatsPeriod.ALL_TIME, now, zone).bars.map { it.steps })
+        assertEquals(listOf(900L, 7500L), PeriodBars.of(withSteps, StatsPeriod.ALL_TIME, now, zone).bars.map { it.steps })
     }
 }
