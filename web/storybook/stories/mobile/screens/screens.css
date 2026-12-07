@@ -1297,3 +1297,7 @@
 .cp-screen .data-tile .unit { font-size: 13.5px; line-height: 18px; font-weight: 700; color: var(--cp-on-surface-variant); }
 .cp-screen .data-tile .source { margin-top: var(--cp-space-xs); font-size: 12.5px; line-height: 16px; font-weight: 700; color: var(--cp-on-surface-variant); }
 .cp-screen .data-tile > svg { position: absolute; top: 10px; right: 10px; color: var(--cp-on-surface-variant); }
+.cp-screen .data-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cp-screen .data-grid--three .data-tile { padding: 10px var(--cp-space-sm); }
+.cp-screen .data-grid--three .big { font-size: 24px; line-height: 30px; }
+.cp-screen .section-head .live-tag { margin-inline-start: auto; }

@@ -1,32 +1,38 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { screen } from '../screen'
-import screenDataMain from './data-main.html?raw'
-import screenDataActivityOff from './data-activity-off.html?raw'
-import screenYouDataRow from './you-data-row.html?raw'
+import screenYouToday from './you-today.html?raw'
+import screenYouTodayActivityOff from './you-today-activity-off.html?raw'
+import screenDevicesDataSources from './devices-data-sources.html?raw'
+import screenDataSources from './data-sources.html?raw'
 
-// The Data page, opened from You (#585): every live number with the device it comes from, whether Live records or not.
-// Settings › Devices opens the list of devices again. Once agreed, this replaces "Live data as the main screen",
-// the details screens go back to Data, and the Data row joins You.
+// Today's live numbers on You, and where each reading comes from (#585). Numbers that only mean something during a
+// session (speed, pace, distance, cadence, incline) stay on Live. Once agreed, this replaces "Live data as the main
+// screen": Settings › Devices opens the devices list again, and its Data sources row opens the source picker.
 const meta = {
-  title: "Mobile/Screens/You/Data",
+  title: "Mobile/Screens/You/Today and data sources",
   tags: ['!autodocs', 'draft'],
   parameters: { layout: 'fullscreen', mockup: { issue: 585 }, docs: { canvas: { sourceState: 'none' } } },
 } satisfies Meta
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** You · the Data row, under the profile card, opens the Data page. */
-export const YouDataRow: Story = {
-  name: "You · Data row",
-  ...screen(screenYouDataRow),
+/** You · Today: heart rate now, steps and energy so far today, each with the device it comes from. A tile opens that reading's sources. */
+export const YouToday: Story = {
+  name: "You · Today",
+  ...screen(screenYouToday),
 }
-/** Data: one tile per value (speed, pace and distance apart), its latest value and the device it comes from. A tile with several sources opens its details, where the source is picked. Manage devices opens the list of devices. */
-export const DataMain: Story = {
-  name: "Data",
-  ...screen(screenDataMain),
+/** You · Today with phone activity not allowed: a card offers to allow it, and steps are not counted yet. */
+export const YouTodayActivityOff: Story = {
+  name: "You · Today, phone activity off",
+  ...screen(screenYouTodayActivityOff),
 }
-/** Data with phone activity not allowed: a card offers to allow it, and steps come from the cadence estimate. */
-export const DataActivityOff: Story = {
-  name: "Data · phone activity off",
-  ...screen(screenDataActivityOff),
+/** Settings › Devices: the devices list, with a Data sources row under it. */
+export const DevicesDataSources: Story = {
+  name: "Devices · Data sources row",
+  ...screen(screenDevicesDataSources),
+}
+/** Data sources: every reading and the devices that send it, one picked. A chevron opens the comparison over the last minute. */
+export const DataSources: Story = {
+  name: "Data sources",
+  ...screen(screenDataSources),
 }
