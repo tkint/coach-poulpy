@@ -94,12 +94,15 @@ private struct SettingsPageView: View {
         let model = settings.model
         List {
             Section {
-                Picker("settings.theme", selection: Binding(get: { state.theme }, set: { model.setTheme(theme: $0) })) {
-                    Text("theme.system").tag(ThemeChoice.system)
-                    Text("theme.light").tag(ThemeChoice.light)
-                    Text("theme.dark").tag(ThemeChoice.dark)
+                Menu {
+                    Picker("settings.theme", selection: Binding(get: { state.theme }, set: { model.setTheme(theme: $0) })) {
+                        Text("theme.system").tag(ThemeChoice.system)
+                        Text("theme.light").tag(ThemeChoice.light)
+                        Text("theme.dark").tag(ThemeChoice.dark)
+                    }
+                } label: {
+                    row(.sunMoon, "settings.theme", L(themeKey(state.theme)), chevron: true)
                 }
-                .pickerStyle(.menu)
             } header: {
                 Text("settings.appearance")
             } footer: {
@@ -107,27 +110,38 @@ private struct SettingsPageView: View {
             }
             Section {
                 // Language names stay in their own language, so anyone can find theirs.
-                Picker("settings.language", selection: Binding(get: { state.language }, set: {
-                    model.setLanguage(language: $0)
-                    AppLanguage.apply($0)
-                })) {
-                    Text("language.system").tag(LanguageChoice.system)
-                    Text(verbatim: "English").tag(LanguageChoice.english)
-                    Text(verbatim: "Français").tag(LanguageChoice.french)
+                Menu {
+                    Picker("settings.language", selection: Binding(get: { state.language }, set: {
+                        model.setLanguage(language: $0)
+                        AppLanguage.apply($0)
+                    })) {
+                        Text("language.system").tag(LanguageChoice.system)
+                        Text(verbatim: "English").tag(LanguageChoice.english)
+                        Text(verbatim: "Français").tag(LanguageChoice.french)
+                    }
+                } label: {
+                    row(.languages, "settings.language", languageName(state.language), chevron: true)
                 }
-                .pickerStyle(.menu)
-                Picker("settings.units", selection: Binding(get: { state.units }, set: { model.setUnits(units: $0) })) {
-                    Text("units.metric").tag(UnitSystem.metric)
-                    Text("units.imperial").tag(UnitSystem.imperial)
-                }
-                .pickerStyle(.menu)
             } header: {
                 Text("settings.region")
+            }
+            Section {
+                Menu {
+                    Picker("settings.units", selection: Binding(get: { state.units }, set: { model.setUnits(units: $0) })) {
+                        Text("units.metric").tag(UnitSystem.metric)
+                        Text("units.imperial").tag(UnitSystem.imperial)
+                    }
+                } label: {
+                    row(.ruler, "settings.units", L(state.units == .metric ? "settings.unitsMetricLine" : "settings.unitsImperialLine"), chevron: true)
+                }
             } footer: {
+                // CLEANUP: the agreed mockup has no note about a new language; Android shows it in the language sheet. Move it into the iOS language menu or drop it.
                 Text("settings.languageNextLaunch") + Text(verbatim: " ") + Text("settings.unitsHint")
             }
             Section("settings.app") {
                 NavigationLink(value: SettingsPage.devices) { row(.gauge, "settings.devices", devicesLine()) }
+            }
+            Section {
                 Button { pickingIcon = true } label: {
                     HStack(spacing: 12) {
                         Image(appIcon.drawing).resizable().scaledToFit().frame(width: 30, height: 30).scaleEffect(1.6).frame(width: 26).padding(.bottom, 4).accessibilityHidden(true)
@@ -170,15 +184,29 @@ private struct SettingsPageView: View {
     }
 
     /// A leading icon, a bold title with a line under it.
-    private func row(_ symbol: Lucide, _ title: LocalizedStringKey, _ subtitle: String?) -> some View {
+    private func row(_ symbol: Lucide, _ title: LocalizedStringKey, _ subtitle: String?, chevron: Bool = false) -> some View {
         HStack(spacing: 12) {
             LucideIcon(symbol, size: 24).foregroundStyle(PoulpyColor.primary).frame(width: 26)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(.poulpy(.headline))
+                Text(title).font(.poulpy(.headline)).foregroundStyle(PoulpyColor.onSurface)
                 if let subtitle { Text(subtitle).font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant) }
             }
+            if chevron {
+                Spacer()
+                LucideIcon(.chevronRight, size: 16).foregroundStyle(PoulpyColor.onSurfaceVariant.opacity(0.6))
+            }
         }
-        .frame(minHeight: 44)
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+    }
+
+    private func themeKey(_ theme: ThemeChoice) -> String {
+        if theme == .light { return "theme.light" }
+        return theme == .dark ? "theme.dark" : "theme.system"
+    }
+
+    private func languageName(_ language: LanguageChoice) -> String {
+        if language == .english { return "English" }
+        return language == .french ? "Français" : L("language.system")
     }
 }
 

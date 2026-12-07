@@ -177,7 +177,7 @@ private fun mediumDate(date: LocalDate) = date.format(DateTimeFormatter.ofLocali
 
 private fun shortDate(date: LocalDate) = date.format(DateTimeFormatter.ofPattern("d MMM", Locale.getDefault()))
 
-/** Settings, opened by the cog on You: Appearance, Region, Devices, App icon and About, as in the Settings mockup. */
+/** Settings, opened by the cog on You: Appearance, Region, Devices, App icon and About, every menu its own card as in the Settings mockup. */
 @Composable
 internal fun SettingsPageScreen(graph: AppGraph, onBack: () -> Unit, onPage: (SettingsPage) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -187,9 +187,9 @@ internal fun SettingsPageScreen(graph: AppGraph, onBack: () -> Unit, onPage: (Se
     SubPage(stringResource(R.string.tab_settings), null, onBack, modifier) {
         PreferenceFields(graph)
         SectionLabel(R.string.settings_app)
+        val kinds = devices.known.map { it.kind }.distinct().map { stringResource(it.label).lowercase(Locale.getDefault()) }.joinToString(", ")
+        val connected = devices.known.count { it.status == ConnectionStatus.CONNECTED }
         SettingsList {
-            val kinds = devices.known.map { it.kind }.distinct().map { stringResource(it.label).lowercase(Locale.getDefault()) }.joinToString(", ")
-            val connected = devices.known.count { it.status == ConnectionStatus.CONNECTED }
             SettingsRow(
                 Lucide.Gauge, stringResource(R.string.settings_devices),
                 when {
@@ -198,9 +198,10 @@ internal fun SettingsPageScreen(graph: AppGraph, onBack: () -> Unit, onPage: (Se
                     else -> stringResource(R.string.settings_devicesIdle, kinds)
                 },
             ) { onPage(SettingsPage.DEVICES) }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            var appIcon by remember { mutableStateOf(AppIconSwitch.current(context)) }
-            var pickingIcon by remember { mutableStateOf(false) }
+        }
+        var appIcon by remember { mutableStateOf(AppIconSwitch.current(context)) }
+        var pickingIcon by remember { mutableStateOf(false) }
+        SettingsList {
             SettingsRow(
                 leading = {
                     Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) {
@@ -215,13 +216,13 @@ internal fun SettingsPageScreen(graph: AppGraph, onBack: () -> Unit, onPage: (Se
                 subtitle = appIcon.label(),
                 onClick = { pickingIcon = true },
             )
-            if (pickingIcon) {
-                AppIconSheet(
-                    selected = appIcon,
-                    onPick = { picked -> AppIconSwitch.apply(context, picked); appIcon = picked },
-                    onDismiss = { pickingIcon = false },
-                )
-            }
+        }
+        if (pickingIcon) {
+            AppIconSheet(
+                selected = appIcon,
+                onPick = { picked -> AppIconSwitch.apply(context, picked); appIcon = picked },
+                onDismiss = { pickingIcon = false },
+            )
         }
         SectionLabel(R.string.settings_about)
         SettingsList {
@@ -482,7 +483,7 @@ internal val Experience.label: Int
         Experience.VERY_EXPERIENCED -> R.string.profile_experienceVeryExperienced
     }
 
-/** Settings' Appearance and Region: theme, language and units as selects, each opening a sheet. */
+/** Settings' Appearance and Region: theme, language and units as rows, each its own card and opening a sheet. */
 @Composable
 internal fun ColumnScope.PreferenceFields(graph: AppGraph) {
     val context = LocalContext.current
@@ -496,11 +497,20 @@ internal fun ColumnScope.PreferenceFields(graph: AppGraph) {
     val unitSystems = listOf(UnitSystem.METRIC to R.string.units_metric, UnitSystem.IMPERIAL to R.string.units_imperial)
 
     SectionLabel(R.string.settings_appearance)
-    SelectField(stringResource(R.string.settings_theme), stringResource(themes.first { it.first == state.theme }.second)) { sheet = PreferenceSheet.THEME }
+    SettingsList {
+        SettingsRow(Lucide.SunMoon, stringResource(R.string.settings_theme), stringResource(themes.first { it.first == state.theme }.second)) { sheet = PreferenceSheet.THEME }
+    }
     Note(stringResource(R.string.settings_themeHint))
     SectionLabel(R.string.settings_region)
-    SelectField(stringResource(R.string.settings_language), languages.first { it.first == state.language }.second) { sheet = PreferenceSheet.LANGUAGE }
-    SelectField(stringResource(R.string.settings_units), stringResource(unitSystems.first { it.first == state.units }.second)) { sheet = PreferenceSheet.UNITS }
+    SettingsList {
+        SettingsRow(Lucide.Languages, stringResource(R.string.settings_language), languages.first { it.first == state.language }.second) { sheet = PreferenceSheet.LANGUAGE }
+    }
+    SettingsList {
+        SettingsRow(
+            Lucide.Ruler, stringResource(R.string.settings_units),
+            stringResource(if (state.units == UnitSystem.METRIC) R.string.settings_unitsMetricLine else R.string.settings_unitsImperialLine),
+        ) { sheet = PreferenceSheet.UNITS }
+    }
     Note(stringResource(R.string.settings_unitsHint))
 
     when (sheet) {
