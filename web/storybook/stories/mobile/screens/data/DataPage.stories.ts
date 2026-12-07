@@ -22,7 +22,7 @@ export const YouToday: Story = {
   name: "You · Today",
   ...screen(screenYouToday),
 }
-/** You · Today before connecting a health app: a card offers to connect Health Connect (Apple Health on iPhone) for the whole day, or to use the phone only. */
+/** You · Today before connecting a health app: a slim row offers to connect Health Connect (Apple Health on iPhone) for the whole day; closing it keeps the phone only. */
 export const YouTodayActivityOff: Story = {
   name: "You · Today, not connected",
   ...screen(screenYouTodayActivityOff),

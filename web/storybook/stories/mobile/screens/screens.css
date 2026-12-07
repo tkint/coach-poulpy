@@ -1312,3 +1312,6 @@
 .cp-screen .glance-hero { display: flex; flex-direction: column; align-items: center; padding: var(--cp-space-lg) 0 var(--cp-space-md); text-align: center; }
 .cp-screen .glance-hero .big { font: var(--cp-type-headline); font-size: 48px; line-height: 56px; font-variant-numeric: tabular-nums; }
 .cp-screen .glance-hero .line { font-size: 14px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .connect-row { display: flex; align-items: center; gap: var(--cp-space-sm); padding: var(--cp-space-xs) var(--cp-space-xs) var(--cp-space-xs) var(--cp-space-md); border-radius: var(--cp-radius-md); background: var(--cp-surface); border: 1px solid var(--cp-outline); }
+.cp-screen .connect-row > svg { color: var(--cp-primary); flex: none; }
+.cp-screen .connect-row > span { flex: 1; min-width: 0; font-size: 13.5px; line-height: 18px; font-weight: 700; }
