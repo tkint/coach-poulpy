@@ -51,6 +51,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import ch.coachpoulpy.android.R
 import ch.coachpoulpy.shared.AppGraph
+import ch.coachpoulpy.shared.ChartScale
 import ch.coachpoulpy.shared.DevicesModel
 import ch.coachpoulpy.shared.StepsBarUnit
 import ch.coachpoulpy.shared.StepsChart

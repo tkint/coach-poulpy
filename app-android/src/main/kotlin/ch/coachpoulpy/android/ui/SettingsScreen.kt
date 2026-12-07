@@ -1,7 +1,6 @@
 package ch.coachpoulpy.android.ui
 
 import android.content.ActivityNotFoundException
-import android.content.Intent
 import androidx.health.connect.client.HealthConnectClient
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
@@ -485,7 +484,7 @@ private fun ColumnScope.HealthApps() {
     if (!connected) return
     SectionLabel(R.string.you_healthApps)
     OutlinedSurface(onClick = {
-        try { context.startActivity(Intent(HealthConnectClient.getHealthConnectSettingsAction())) } catch (_: ActivityNotFoundException) { }
+        try { context.startActivity(HealthConnectClient.getHealthConnectManageDataIntent(context)) } catch (_: ActivityNotFoundException) { }
     }) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Lucide.HeartHandshake, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
