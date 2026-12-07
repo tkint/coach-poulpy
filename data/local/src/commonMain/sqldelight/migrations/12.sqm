@@ -1,0 +1,7 @@
+-- Steps counted through the day, by local hour (#585). A new table; nothing existing changes.
+CREATE TABLE step_hour (
+    day TEXT NOT NULL,
+    hour INTEGER NOT NULL,
+    steps INTEGER NOT NULL,
+    PRIMARY KEY (day, hour)
+);

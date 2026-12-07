@@ -130,6 +130,15 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
                 .launchIn(CoroutineScope(SupervisorJob() + Dispatchers.Main))
         }
 
+    /** Turns the phone's step counter into steps per hour, for Today; the apps feed it each reading. */
+    fun stepCounter(memory: KeyValueStore) = StepCounter(store, memory)
+
+    private var todayModel: TodayModel? = null
+
+    /** You's Today section, one for the app: it follows the devices and the steps counted through the day. */
+    fun today(memory: KeyValueStore): TodayModel =
+        todayModel ?: TodayModel(store, devices(memory), CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { todayModel = it }
+
     /** Live once a screen has opened it, for what follows its recording outside the screens, such as Android's notification. */
     val liveIfCreated: LiveModel? get() = liveModel
 

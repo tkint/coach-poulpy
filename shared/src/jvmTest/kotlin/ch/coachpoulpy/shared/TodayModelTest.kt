@@ -1,0 +1,96 @@
+package ch.coachpoulpy.shared
+
+import ch.coachpoulpy.core.model.StepHour
+import ch.coachpoulpy.data.local.DriverFactory
+import ch.coachpoulpy.data.local.LocalStore
+import ch.coachpoulpy.core.model.BodyMeasurement
+import ch.coachpoulpy.core.model.BodyMetric
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import kotlin.time.Clock
+import kotlin.time.Instant
+import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toInstant
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class TodayModelTest {
+    private val day = LocalDate(2026, 12, 7)
+    private fun at(hour: Int, minute: Int = 0) = LocalDateTime(2026, 12, 7, hour, minute).toInstant(TimeZone.UTC)
+
+    @Test
+    fun theFirstReadingOnlySetsWhereCountingStarts() = runBlocking {
+        val store = LocalStore(DriverFactory())
+        val counter = StepCounter(store, MemoryStore()) { TimeZone.UTC }
+        counter.record(10_000, at(8))
+        counter.record(10_250, at(8, 30))
+        counter.record(10_400, at(9, 5))
+        assertEquals(listOf(StepHour(day, 8, 250), StepHour(day, 9, 150)), store.stepHours(day).first())
+    }
+
+    @Test
+    fun aLowerTotalMeansThePhoneRestartedAndCountsFromZero() = runBlocking {
+        val store = LocalStore(DriverFactory())
+        val counter = StepCounter(store, MemoryStore()) { TimeZone.UTC }
+        counter.record(10_000, at(8))
+        counter.record(120, at(8, 40))
+        assertEquals(listOf(StepHour(day, 8, 120)), store.stepHours(day).first())
+    }
+
+    @Test
+    fun todayAddsTheHoursAndTheUsualIsThePastDaysUpToThisHour() {
+        val yesterday = LocalDate(2026, 12, 6)
+        val before = LocalDate(2026, 12, 5)
+        val hours = listOf(
+            StepHour(before, 9, 1000), StepHour(before, 18, 5000),
+            StepHour(yesterday, 8, 3000), StepHour(yesterday, 20, 4000),
+            StepHour(day, 7, 600), StepHour(day, 9, 900),
+        )
+        val today = TodaySteps.of(hours, LocalDateTime(2026, 12, 7, 9, 30))
+        assertEquals(1500, today.total)
+        assertEquals(600, today.perHour[7])
+        assertEquals(24, today.perHour.size)
+        // Up to 9 o'clock: 1000 the day before yesterday, 3000 yesterday.
+        assertEquals(2000, today.usualByNow)
+    }
+
+    @Test
+    fun noPastDayMeansNoUsual() {
+        assertNull(TodaySteps.of(listOf(StepHour(day, 9, 900)), LocalDateTime(2026, 12, 7, 10, 0)).usualByNow)
+    }
+
+    private fun clockAt(instant: Instant) = object : Clock { override fun now() = instant }
+
+    @Test
+    fun withoutAHealthAppTheDayComesFromThePhoneAndEnergyIsEstimated() = runTest {
+        val store = LocalStore(DriverFactory())
+        store.addSteps(day, 9, 2000)
+        store.logBodyMeasurement(BodyMeasurement(BodyMetric.WEIGHT, day, 70.0))
+        val devices = DevicesModel(FakeCentral(), MemoryStore(), backgroundScope)
+        devices.setHeight(180.0)
+        val today = TodayModel(store, devices, backgroundScope, clockAt(at(10))) { TimeZone.UTC }
+        val state = today.state.first { it.steps != null && it.energyKcal != null }
+        assertEquals(2000, state.steps!!.total)
+        assertEquals(DevicesModel.PEDOMETER, state.stepsSource)
+        // 0.47 × 180 cm = 0.846 m a step: 1.692 km × 70 kg × 0.5 kcal.
+        assertEquals(59, state.energyKcal)
+        assertNull(state.restingHeartRate)
+    }
+
+    @Test
+    fun aHealthAppReplacesThePhonesCount() = runTest {
+        val store = LocalStore(DriverFactory())
+        store.addSteps(day, 9, 2000)
+        val devices = DevicesModel(FakeCentral(), MemoryStore(), backgroundScope)
+        val today = TodayModel(store, devices, backgroundScope, clockAt(at(10))) { TimeZone.UTC }
+        today.reportHealth(HealthDay(listOf(StepHour(day, 8, 5000)), activeKcal = 300, distanceMeters = 3500.0, restingHeartRate = 54))
+        val state = today.state.first { it.stepsSource == TodayModel.HEALTH }
+        assertEquals(5000, state.steps!!.total)
+        assertEquals(300, state.energyKcal)
+        assertEquals(54, state.restingHeartRate)
+    }
+}
