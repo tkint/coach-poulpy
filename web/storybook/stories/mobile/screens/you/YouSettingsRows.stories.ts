@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/vue3-vite'
 import { screen } from '../screen'
 import screenSettingsRows from './settings-rows.html?raw'
 
-// Settings with one row style: every menu is an icon, a title, one line of detail and a chevron, grouped in one card per section.
+// Settings with one row style: every menu is its own card with an icon, a title, one line of detail and a chevron.
 const meta = {
   title: 'Mobile/Screens/You/Settings (one row style)',
   tags: ['!autodocs', 'draft'],
