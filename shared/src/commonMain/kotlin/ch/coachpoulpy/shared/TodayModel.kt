@@ -1,6 +1,5 @@
 package ch.coachpoulpy.shared
 
-import ch.coachpoulpy.core.model.BodyMetric
 import ch.coachpoulpy.core.model.StepHour
 import ch.coachpoulpy.data.local.LocalStore
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +84,7 @@ data class TodayState(
     val stepsByDay: Map<LocalDate, Long>,
     /** Walked today: the steps times the stride. */
     val distanceMeters: Double?,
-    /** Estimated from the distance walked and the latest weight. */
+    /** Active energy, from a health app only: the phone alone doesn't measure it. */
     val energyKcal: Int?,
     /** Where today's steps come from: [DevicesModel.PEDOMETER] or [TodayModel.HEALTH]. */
     val stepsSource: String?,
@@ -93,8 +92,8 @@ data class TodayState(
 
 /**
  * You's Today section (#585): heart rate from the devices, and the day's steps, distance and energy from a connected
- * health app, else from the steps the phone counted. Without a health app, energy is an estimate: about
- * [KCAL_PER_KG_KM] kilocalories per kilogram per kilometre walked, and there is no resting heart rate.
+ * health app, else steps and distance from the steps the phone counted. Only what is measured is shown: without a
+ * health app there is no energy and no resting heart rate.
  */
 class TodayModel(
     store: LocalStore,
@@ -113,10 +112,9 @@ class TodayModel(
 
     val state: StateFlow<TodayState> = combine(
         store.stepHours(now().date.minus(DatePeriod(years = 1))),
-        store.bodyMeasurements(BodyMetric.WEIGHT),
         devices.state,
         health,
-    ) { phoneHours, weights, live, health ->
+    ) { phoneHours, live, health ->
         val heartRate = live.liveData.firstOrNull { it.quantity == Quantity.HEART_RATE }?.rows?.firstOrNull { it.selected }?.value?.toInt()
         if (health != null) {
             return@combine TodayState(
@@ -131,20 +129,18 @@ class TodayModel(
         }
         val steps = TodaySteps.of(phoneHours, now()).takeIf { phoneHours.isNotEmpty() }
         val distance = steps?.let { s -> devices.stride.meters?.let { it * s.total } }
-        val weight = weights.maxByOrNull { it.day }?.value
         TodayState(
             heartRate = heartRate,
             restingHeartRate = null,
             steps = steps,
             stepsByDay = phoneHours.groupBy { it.day }.mapValues { (_, hours) -> hours.sumOf { it.steps } },
             distanceMeters = distance,
-            energyKcal = if (distance != null && weight != null) (distance / 1000 * weight * KCAL_PER_KG_KM).toInt() else null,
+            energyKcal = null,
             stepsSource = steps?.let { DevicesModel.PEDOMETER },
         )
     }.stateIn(scope, SharingStarted.Eagerly, TodayState(null, null, null, emptyMap(), null, null, null))
 
     companion object {
-        const val KCAL_PER_KG_KM = 0.5
         /** The steps source when a health app (Health Connect, Apple Health) counts them. */
         const val HEALTH = "health"
     }

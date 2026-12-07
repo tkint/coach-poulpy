@@ -202,7 +202,7 @@ private fun TodayCards(state: TodayState, onSteps: () -> Unit) {
                 label = stringResource(R.string.you_todayEnergy),
                 value = state.energyKcal?.toString() ?: dash,
                 unit = "kcal",
-                line = stringResource(if (state.stepsSource == TodayModel.HEALTH) R.string.you_todayActive else R.string.you_todayEstimated),
+                line = stringResource(if (state.stepsSource == TodayModel.HEALTH) R.string.you_todayActive else R.string.you_todayEnergyConnect),
                 onClick = null,
                 modifier = Modifier.weight(1f),
             )

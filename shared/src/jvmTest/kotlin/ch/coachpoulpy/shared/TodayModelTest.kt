@@ -3,8 +3,6 @@ package ch.coachpoulpy.shared
 import ch.coachpoulpy.core.model.StepHour
 import ch.coachpoulpy.data.local.DriverFactory
 import ch.coachpoulpy.data.local.LocalStore
-import ch.coachpoulpy.core.model.BodyMeasurement
-import ch.coachpoulpy.core.model.BodyMetric
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.time.Clock
@@ -66,18 +64,18 @@ class TodayModelTest {
     private fun clockAt(instant: Instant) = object : Clock { override fun now() = instant }
 
     @Test
-    fun withoutAHealthAppTheDayComesFromThePhoneAndEnergyIsEstimated() = runTest {
+    fun withoutAHealthAppTheDayComesFromThePhoneWithNoEnergy() = runTest {
         val store = LocalStore(DriverFactory())
         store.addSteps(day, 9, 2000)
-        store.logBodyMeasurement(BodyMeasurement(BodyMetric.WEIGHT, day, 70.0))
         val devices = DevicesModel(FakeCentral(), MemoryStore(), backgroundScope)
         devices.setHeight(180.0)
         val today = TodayModel(store, devices, backgroundScope, clockAt(at(10))) { TimeZone.UTC }
-        val state = today.state.first { it.steps != null && it.energyKcal != null }
+        val state = today.state.first { it.steps != null }
         assertEquals(2000, state.steps!!.total)
         assertEquals(DevicesModel.PEDOMETER, state.stepsSource)
-        // 0.47 × 180 cm = 0.846 m a step: 1.692 km × 70 kg × 0.5 kcal.
-        assertEquals(59, state.energyKcal)
+        // 0.47 × 180 cm, to the centimetre: 0.85 m a step.
+        assertEquals(1700.0, state.distanceMeters!!, 0.5)
+        assertNull(state.energyKcal)
         assertNull(state.restingHeartRate)
     }
 
