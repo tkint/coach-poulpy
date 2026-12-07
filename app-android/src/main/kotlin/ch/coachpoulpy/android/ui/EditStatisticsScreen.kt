@@ -120,5 +120,6 @@ private val StatBlock.label: Int
         StatBlock.SESSIONS_AND_TIME -> R.string.you_blockSessions
         StatBlock.TIME_GRAPH -> R.string.you_blockGraphTime
         StatBlock.DISTANCE_GRAPH -> R.string.you_blockGraphDistance
+        StatBlock.STEPS_GRAPH -> R.string.you_blockGraphSteps
         StatBlock.RECORDS_AND_WEIGHT -> R.string.you_blockRecords
     }

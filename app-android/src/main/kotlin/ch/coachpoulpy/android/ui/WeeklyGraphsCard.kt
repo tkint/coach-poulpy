@@ -70,7 +70,24 @@ internal fun WeeklyGraphCard(block: StatBlock, bars: PeriodBars, showEmpty: Bool
     }
     val labels = bars.bars.map { barLabel(bars.unit, it, bars.bars.size > MANY_BARS) }
     val info = infoText(bars)
-    if (block == StatBlock.TIME_GRAPH) {
+    if (block == StatBlock.STEPS_GRAPH) {
+        val steps = bars.bars.map { it.steps.toDouble() }
+        // Drawn like the time chart, in the primary blue.
+        GraphCard(
+            heading = stringResource(R.string.you_blockGraphSteps),
+            title = stringResource(stepsTitle(bars.unit)),
+            info = info,
+            bars = bars.bars,
+            labels = labels,
+            values = steps,
+            top = ChartScale.niceTop(steps.max()),
+            tick = { compactCount(it) },
+            empty = stringResource(R.string.you_graphsNoSteps),
+            current = colors.primary,
+            past = if (dark) PoulpyPalette.Lagoon800 else PoulpyPalette.Lagoon300,
+            modifier = modifier,
+        )
+    } else if (block == StatBlock.TIME_GRAPH) {
         val context = LocalContext.current
         GraphCard(
             heading = stringResource(R.string.you_blockGraphTime),
@@ -264,6 +281,23 @@ private fun timeTitle(unit: BarUnit): Int = when (unit) {
     BarUnit.DAY -> R.string.you_graphsTimeDay
     BarUnit.MONTH -> R.string.you_graphsTimeMonth
     BarUnit.YEAR -> R.string.you_graphsTimeYear
+}
+
+private fun stepsTitle(unit: BarUnit): Int = when (unit) {
+    BarUnit.DAY -> R.string.you_graphsStepsDay
+    BarUnit.MONTH -> R.string.you_graphsStepsMonth
+    BarUnit.YEAR -> R.string.you_graphsStepsYear
+}
+
+/** A step count short enough for the scale: "800", "6k", "1.5k", "2M". */
+private fun compactCount(value: Double): String {
+    val (scaled, suffix) = when {
+        value >= 1_000_000 -> value / 1_000_000 to "M"
+        value >= 1_000 -> value / 1_000 to "k"
+        else -> value to ""
+    }
+    val digits = if (scaled % 1.0 == 0.0) 0 else 1
+    return String.format(Locale.getDefault(), "%.${digits}f", scaled) + suffix
 }
 
 private fun distanceTitle(unit: BarUnit): Int = when (unit) {

@@ -10,7 +10,7 @@ import screenEditSteps from './you-edit-statistics-steps.html?raw'
 // The steps chart is a third card in Weekly graphs, after Distance, built like the other two: its own scale, a bar per period.
 const meta = {
   title: 'Mobile/Screens/You/Steps graph',
-  tags: ['!autodocs', 'draft'],
+  tags: ['!autodocs', 'agreed'],
   parameters: { layout: 'fullscreen', mockup: { issue: 595 }, docs: { canvas: { sourceState: 'none' } } },
 } satisfies Meta
 export default meta

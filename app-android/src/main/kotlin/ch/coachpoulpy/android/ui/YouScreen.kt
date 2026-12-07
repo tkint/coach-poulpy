@@ -219,7 +219,7 @@ private fun StatCards(state: YouState) {
                 ).joinToString(" · ")
                 StatCard(stringResource(R.string.you_sessions), "${stats.sessions}", line, highlighted = true, modifier = modifier)
             }
-            StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH -> {
+            StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH, StatBlock.STEPS_GRAPH -> {
                 flushCards()
                 val showEmpty = !emptyShown
                 emptyShown = true
