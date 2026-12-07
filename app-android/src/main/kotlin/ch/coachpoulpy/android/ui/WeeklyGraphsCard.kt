@@ -170,31 +170,35 @@ private fun GraphCard(
                 if (empty != null && values.all { it == 0.0 }) {
                     Text(empty, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, modifier = Modifier.padding(bottom = 4.dp))
                 } else {
-                    BarPlot(title, bars, labels, values, top, tick, current, past)
+                    BarPlot(title, labels, values, top, tick, current, past)
                 }
             }
         }
     }
 }
 
-/** The plot: a scale on the left with gridlines at 0, half and the top, a bar per entry and its label below. */
+/**
+ * The plot: a scale on the left with gridlines at 0, half and the top, a bar per entry and its label below. The bar at
+ * [currentIndex] takes the [current] colour; past many bars only every [labelEvery]th label shows, counting back from the last.
+ */
 @Composable
-private fun BarPlot(
+internal fun BarPlot(
     title: String,
-    bars: List<ChartBar>,
     labels: List<String>,
     values: List<Double>,
     top: Double,
     tick: (Double) -> String,
     current: Color,
     past: Color,
+    currentIndex: Int = values.lastIndex,
+    labelEvery: Int = if (values.size > MANY_BARS) LABEL_EVERY else 1,
 ) {
     val colors = MaterialTheme.colorScheme
     val plotHeight = 96.dp
     val scaleWidth = 44.dp
     val grid = colors.outlineVariant
-    val gap = if (bars.size > MANY_BARS) 2.dp else 6.dp
-    val description = bars.indices.joinToString { "${labels[it]}: ${tick(values[it])}" }
+    val gap = if (values.size > MANY_BARS) 2.dp else 6.dp
+    val description = values.indices.joinToString { "${labels[it]}: ${tick(values[it])}" }
     Column(Modifier.clearAndSetSemantics { contentDescription = "$title. $description" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.width(scaleWidth).height(plotHeight), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.SpaceBetween) {
@@ -220,7 +224,7 @@ private fun BarPlot(
                                 .weight(1f)
                                 .height(if (v > 0) (plotHeight * (v / top).toFloat().coerceIn(0f, 1f)).coerceAtLeast(2.dp) else 0.dp)
                                 .background(
-                                    if (index == values.lastIndex) current else past,
+                                    if (index == currentIndex) current else past,
                                     RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 2.dp, bottomEnd = 2.dp),
                                 ),
                         )
@@ -231,7 +235,7 @@ private fun BarPlot(
         Row(Modifier.padding(start = scaleWidth + 8.dp), horizontalArrangement = Arrangement.spacedBy(gap)) {
             labels.forEachIndexed { index, label ->
                 Text(
-                    if ((labels.lastIndex - index) % (if (labels.size > MANY_BARS) LABEL_EVERY else 1) == 0) label else "",
+                    if ((labels.lastIndex - index) % labelEvery == 0) label else "",
                     modifier = Modifier.weight(1f).wrapContentWidth(Alignment.CenterHorizontally, unbounded = true),
                     softWrap = false,
                     textAlign = TextAlign.Center,
@@ -290,7 +294,7 @@ private fun stepsTitle(unit: BarUnit): Int = when (unit) {
 }
 
 /** A step count short enough for the scale: "800", "6k", "1.5k", "2M". */
-private fun compactCount(value: Double): String {
+internal fun compactCount(value: Double): String {
     val (scaled, suffix) = when {
         value >= 1_000_000 -> value / 1_000_000 to "M"
         value >= 1_000 -> value / 1_000 to "k"

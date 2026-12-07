@@ -87,10 +87,27 @@ class TodayModelTest {
         store.addSteps(day, 9, 2000)
         val devices = DevicesModel(FakeCentral(), MemoryStore(), backgroundScope)
         val today = TodayModel(store, devices, backgroundScope, clockAt(at(10))) { TimeZone.UTC }
-        today.reportHealth(HealthDay(listOf(StepHour(day, 8, 5000)), activeKcal = 300, distanceMeters = 3500.0, restingHeartRate = 54))
+        today.reportHealth(HealthDay(listOf(StepHour(day, 8, 5000)), mapOf(day to 5000L), activeKcal = 300, distanceMeters = 3500.0, restingHeartRate = 54))
         val state = today.state.first { it.stepsSource == TodayModel.HEALTH }
         assertEquals(5000, state.steps!!.total)
         assertEquals(300, state.energyKcal)
         assertEquals(54, state.restingHeartRate)
+    }
+
+    @Test
+    fun theYearAddsEachMonthsDaysAndEndsOnThisMonth() {
+        val byDay = mapOf(LocalDate(2026, 12, 1) to 100L, LocalDate(2026, 12, 6) to 50L, LocalDate(2026, 1, 31) to 7L, LocalDate(2025, 12, 31) to 9L)
+        val chart = StepsChart.of(StepsPeriod.YEAR, null, byDay, LocalDateTime(2026, 12, 7, 10, 0))
+        assertEquals(12, chart.steps.size)
+        assertEquals(150, chart.steps.last())
+        assertEquals(7, chart.steps.first())
+        assertEquals(LocalDate(2026, 1, 1), chart.starts.first())
+    }
+
+    @Test
+    fun sevenDaysEndOnToday() {
+        val chart = StepsChart.of(StepsPeriod.DAYS_7, null, mapOf(day to 300L, LocalDate(2026, 12, 1) to 20L), LocalDateTime(2026, 12, 7, 10, 0))
+        assertEquals(listOf(20L, 0, 0, 0, 0, 0, 300), chart.steps)
+        assertEquals(6, chart.currentIndex)
     }
 }

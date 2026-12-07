@@ -113,6 +113,7 @@ enum class SettingsPage(val parent: SettingsPage?) {
     DEVICES(SETTINGS),
     DATA_SOURCES(DEVICES),
     EDIT_STATISTICS(HUB),
+    STEPS(HUB),
 }
 
 /**

@@ -60,6 +60,7 @@ fun YouScreen(
     onSettings: () -> Unit,
     onProfile: () -> Unit,
     onEdit: () -> Unit,
+    onSteps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -88,6 +89,7 @@ fun YouScreen(
                 profile.experience?.let { stringResource(it.label) },
             ).joinToString(" · ")
             ProfileCard(profile.displayName ?: stringResource(R.string.settings_yourProfile), summary, onProfile)
+            TodaySection(graph, onSteps)
 
             Row(Modifier.fillMaxWidth().padding(top = PoulpySpace.xs), verticalAlignment = Alignment.CenterVertically) {
                 Text(

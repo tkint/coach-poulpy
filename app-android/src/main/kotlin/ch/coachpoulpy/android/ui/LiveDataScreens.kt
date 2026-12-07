@@ -1,3 +1,5 @@
+@file:OptIn(kotlin.time.ExperimentalTime::class)
+
 package ch.coachpoulpy.android.ui
 
 import android.Manifest
@@ -64,9 +66,14 @@ import ch.coachpoulpy.shared.Origin
 import ch.coachpoulpy.shared.Quantity
 import ch.coachpoulpy.shared.RowKind
 import ch.coachpoulpy.shared.SourceRowUi
+import ch.coachpoulpy.shared.StepCounter
 import ch.coachpoulpy.shared.UnitSystem
 import ch.coachpoulpy.shared.Units
 import java.text.NumberFormat
+import kotlin.coroutines.resume
+import kotlin.time.Clock
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.Locale
 
 /** Settings › Devices › Data sources: one card per reading, every device that sends it, one source picked. */
@@ -365,8 +372,9 @@ private fun stride(meters: Double) = decimal(meters, 2) + " m"
 internal fun age(seconds: Double): String = if (seconds < 60) decimal(seconds, 1) + " s" else (seconds / 60).toInt().toString() + " min"
 
 /**
- * The phone's step counter, feeding the steps quantity. It counts from when it started listening this launch,
- * and only while the person allowed physical activity, which Live asks for when a recording starts.
+ * The phone's step counter, feeding the steps quantity and You's Today. For Live it counts from when it started
+ * listening this launch; every reading also goes to the day's steps by hour. Only while the person allowed physical
+ * activity, which Live asks for when a recording starts and Today when the phone counts alone.
  * CLEANUP: #585 the count restarts with the app, not with each recording; tie it to Live's session when Live reports its start.
  */
 internal object PhonePedometer {
@@ -381,9 +389,32 @@ internal object PhonePedometer {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
 
-    /** Starts counting when allowed; [devices] is kept so the permission answer can start it later with [start]. */
-    fun start(context: Context, devices: DevicesModel? = null) {
+    private var day: StepCounter? = null
+
+    /** One reading of the counter, for the background job; null when the phone has none or it doesn't answer. */
+    suspend fun readOnce(context: Context): Long? {
+        val manager = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        val counter = manager.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) ?: return null
+        return withTimeoutOrNull(10_000) {
+            suspendCancellableCoroutine { done ->
+                val once = object : SensorEventListener {
+                    override fun onSensorChanged(event: SensorEvent) {
+                        manager.unregisterListener(this)
+                        if (done.isActive) done.resume(event.values[0].toLong())
+                    }
+
+                    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+                }
+                manager.registerListener(once, counter, SensorManager.SENSOR_DELAY_NORMAL)
+                done.invokeOnCancellation { manager.unregisterListener(once) }
+            }
+        }
+    }
+
+    /** Starts counting when allowed; [devices] and [counter] are kept so the permission answer can start it later with [start]. */
+    fun start(context: Context, devices: DevicesModel? = null, counter: StepCounter? = null) {
         if (devices != null) model = devices
+        if (counter != null) day = counter
         val model = model ?: return
         if (listener != null || !allowed(context)) return
         val manager = context.applicationContext.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -394,6 +425,7 @@ internal object PhonePedometer {
                 val total = event.values[0].toInt()
                 val first = baseline ?: total.also { baseline = it }
                 model.reportPedometer(total - first)
+                day?.record(total.toLong(), Clock.System.now())
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

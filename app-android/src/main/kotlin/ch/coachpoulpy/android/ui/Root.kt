@@ -52,7 +52,7 @@ fun CoachPoulpyRoot(
 ) {
     // The phone's step counter feeds the steps quantity once the person allowed physical activity (asked on Live data).
     val appContext = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { PhonePedometer.start(appContext, graph.devices(AppPreferences(appContext))) }
+    LaunchedEffect(Unit) { PhonePedometer.start(appContext, graph.devices(AppPreferences(appContext)), graph.stepCounter(AppPreferences(appContext))) }
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var libraryView by rememberSaveable { mutableStateOf(LibraryView.WORKOUTS) }
     var route by rememberSaveable { mutableStateOf<Route?>(null) }

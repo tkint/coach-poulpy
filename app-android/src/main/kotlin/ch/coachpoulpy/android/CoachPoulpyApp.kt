@@ -27,6 +27,7 @@ class CoachPoulpyApp : Application() {
         graph = AppGraph(DriverFactory(this), sessionTime = ElapsedRealtime)
         // The only call a guest's phone makes: the exercises published since the last launch (ADR 0030). Offline, it keeps the catalog it has.
         graph.catalogUpdater(BuildConfig.API_URL).start()
+        StepCountWorker.schedule(this)
         account = graph.account(
             baseUrl = BuildConfig.API_URL,
             secrets = KeystoreSecrets(this),

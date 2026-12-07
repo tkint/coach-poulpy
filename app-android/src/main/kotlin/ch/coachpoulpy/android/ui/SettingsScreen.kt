@@ -1,5 +1,8 @@
 package ch.coachpoulpy.android.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import androidx.health.connect.client.HealthConnectClient
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -81,6 +85,7 @@ fun SettingsScreen(
             onSettings = { onPage(SettingsPage.SETTINGS) },
             onProfile = { onPage(SettingsPage.PROFILE) },
             onEdit = { onPage(SettingsPage.EDIT_STATISTICS) },
+            onSteps = { onPage(SettingsPage.STEPS) },
             modifier = modifier,
         )
         SettingsPage.SETTINGS -> SettingsPageScreen(graph, up, onPage, modifier)
@@ -94,6 +99,7 @@ fun SettingsScreen(
         SettingsPage.DEVICES -> DevicesPage(graph, up, onOpen, onDataSources = { onPage(SettingsPage.DATA_SOURCES) }, modifier)
         SettingsPage.DATA_SOURCES -> LiveDataScreen(graph, up, onOpen, modifier)
         SettingsPage.EDIT_STATISTICS -> EditStatisticsScreen(graph, language, up, modifier)
+        SettingsPage.STEPS -> StepsScreen(graph, up, onSource = { onOpen(DeviceRoute.LiveDataDetails(Quantity.STEPS)) }, modifier)
     }
 }
 
@@ -120,6 +126,7 @@ internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit,
     state.known.forEach { device ->
         KnownRow(device, onClick = { onOpen(DeviceRoute.Device(device.key)) }, onConnect = { bluetooth.whenReady { model.connect(device.key) } })
     }
+    HealthApps()
     Spacer(Modifier.size(PoulpySpace.xs))
     OutlinedSurface(onClick = onDataSources) {
         Row(Modifier.padding(PoulpySpace.sm), verticalAlignment = Alignment.CenterVertically) {
@@ -469,3 +476,26 @@ private val DeviceKind?.icon: ImageVector
         DeviceKind.HEART_RATE -> Lucide.HeartPulse
         null -> Lucide.Bluetooth
     }
+
+/** Health apps: Health Connect once it is connected from You's Today; the row opens its settings. */
+@Composable
+private fun ColumnScope.HealthApps() {
+    val context = LocalContext.current
+    val connected by produceState(false) { value = runCatching { HealthConnect.connected(context) }.getOrDefault(false) }
+    if (!connected) return
+    SectionLabel(R.string.you_healthApps)
+    OutlinedSurface(onClick = {
+        try { context.startActivity(Intent(HealthConnectClient.getHealthConnectSettingsAction())) } catch (_: ActivityNotFoundException) { }
+    }) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Lucide.HeartHandshake, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.you_healthConnect), fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.you_healthConnected), style = MaterialTheme.typography.bodySmall, color = PoulpyTheme.extraColors.success, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.you_healthReads), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
