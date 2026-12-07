@@ -1300,7 +1300,6 @@
 .cp-screen .data-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .cp-screen .data-grid--three .data-tile { padding: 10px var(--cp-space-sm); }
 .cp-screen .data-grid--three .big { font-size: 24px; line-height: 30px; }
-.cp-screen .section-head .live-tag { margin-inline-start: auto; }
 /* You · Today: glance cards, one per reading, each opening its own page (Steps, Heart rate…). */
 .cp-screen .glance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-sm); }
 .cp-screen .glance-card { border-radius: var(--cp-radius-md); background: var(--cp-surface); border: 1px solid var(--cp-outline); color: var(--cp-on-surface); padding: var(--cp-space-md); display: flex; flex-direction: column; gap: 2px; text-align: start; min-height: 112px; }
