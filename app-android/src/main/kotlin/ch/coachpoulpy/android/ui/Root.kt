@@ -196,7 +196,7 @@ fun CoachPoulpyRoot(
                     language = language,
                     page = settingsPage,
                     onPage = {
-                        if (devicesFromLive && it != SettingsPage.DEVICES) {
+                        if (devicesFromLive && it != SettingsPage.DEVICE_LIST) {
                             devicesFromLive = false
                             settingsPage = SettingsPage.HUB
                             tab = Tab.HOME
@@ -209,7 +209,6 @@ fun CoachPoulpyRoot(
                     onOpen = { device ->
                         route = when (device) {
                             DeviceRoute.Add -> "device-add"
-                            DeviceRoute.LiveData -> "live-data"
                             is DeviceRoute.LiveDataDetails -> "live-data:${device.quantity.name}"
                             is DeviceRoute.Device -> "device:${device.key}"
                         }
@@ -246,7 +245,7 @@ fun CoachPoulpyRoot(
                 language,
                 onManageDevices = {
                     devicesFromLive = true
-                    settingsPage = SettingsPage.DEVICES
+                    settingsPage = SettingsPage.DEVICE_LIST
                     tab = Tab.YOU
                     back = null
                     route = null
@@ -258,12 +257,6 @@ fun CoachPoulpyRoot(
         }
         "achievements" -> Scaffold { padding -> AchievementsScreen(graph, language, onBack = close, modifier = Modifier.padding(padding)) }
         "device-add" -> DeviceAddScreen(graph, onBack = close)
-        "live-data" -> LiveDataScreen(graph, onBack = close, onOpen = { target ->
-            if (target is DeviceRoute.LiveDataDetails) {
-                back = current
-                route = "live-data:${target.quantity.name}"
-            }
-        })
         else -> {
             val (kind, arg) = current.split(':', limit = 2)
             when (kind) {

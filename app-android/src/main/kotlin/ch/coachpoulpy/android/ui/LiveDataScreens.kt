@@ -8,6 +8,8 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +30,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -69,16 +73,38 @@ import ch.coachpoulpy.shared.Units
 import java.text.NumberFormat
 import java.util.Locale
 
-/** Settings › Devices › Live data: one card per number, every device that sends it, one source picked. */
+/**
+ * Settings › Devices, the main page: one card per number, every device that sends it, one source picked. A card offers
+ * the phone's step counter while physical activity isn't allowed; the Devices button opens the list of devices.
+ */
 @Composable
-fun LiveDataScreen(graph: AppGraph, onBack: () -> Unit, onOpen: (DeviceRoute) -> Unit) {
+fun LiveDataScreen(graph: AppGraph, onBack: () -> Unit, onDevices: () -> Unit, onOpen: (DeviceRoute) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val model = remember(graph) { graph.devices(AppPreferences(context)) }
     val state by model.state.collectAsStateWithLifecycle()
     val units by graph.settings(AppPreferences(context)).state.collectAsStateWithLifecycle()
     val stride = model.stride.meters
+    var allowed by remember { mutableStateOf(PhonePedometer.allowed(context)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        allowed = it
+        if (it) PhonePedometer.start(context, model)
+    }
 
-    SubPage(stringResource(R.string.devices_liveData), stringResource(R.string.devices_liveDataSub), onBack, topPadding = PoulpySpace.md, spacing = 12.dp) {
+    SubPage(
+        stringResource(R.string.devices_liveData), stringResource(R.string.devices_liveDataSub), onBack, modifier,
+        action = {
+            IconButton(onClick = onDevices, modifier = Modifier.size(48.dp)) {
+                Icon(Lucide.Bluetooth, contentDescription = stringResource(R.string.settings_devices))
+            }
+        },
+        topPadding = PoulpySpace.md, spacing = 12.dp,
+    ) {
+        if (!allowed) {
+            SourceCard(title = stringResource(R.string.devices_stepsCardTitle), live = false, onHeader = null) {
+                Text(stringResource(R.string.devices_stepsCardBody), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = { ask.launch(Manifest.permission.ACTIVITY_RECOGNITION) }) { Text(stringResource(R.string.devices_stepsAllow)) }
+            }
+        }
         state.liveData.forEach { card ->
             SourceCard(
                 title = card.title(),

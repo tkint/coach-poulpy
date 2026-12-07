@@ -111,6 +111,7 @@ enum class SettingsPage(val parent: SettingsPage?) {
     WEIGHT(PROFILE),
     HEIGHT(PROFILE),
     DEVICES(SETTINGS),
+    DEVICE_LIST(DEVICES),
     EDIT_STATISTICS(HUB),
 }
 

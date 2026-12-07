@@ -91,7 +91,8 @@ fun SettingsScreen(
         SettingsPage.ACCOUNT_EXPORT -> AccountExportPage(up, modifier)
         SettingsPage.WEIGHT -> BodyScreen(graph, BodyMetric.WEIGHT, language, up, modifier)
         SettingsPage.HEIGHT -> BodyScreen(graph, BodyMetric.HEIGHT, language, up, modifier)
-        SettingsPage.DEVICES -> DevicesPage(graph, up, onOpen, modifier)
+        SettingsPage.DEVICES -> LiveDataScreen(graph, up, onDevices = { onPage(SettingsPage.DEVICE_LIST) }, onOpen = onOpen, modifier = modifier)
+        SettingsPage.DEVICE_LIST -> DevicesPage(graph, up, onOpen, modifier)
         SettingsPage.EDIT_STATISTICS -> EditStatisticsScreen(graph, language, up, modifier)
     }
 }
@@ -118,18 +119,6 @@ internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit)
     SectionLabel(R.string.devices_yours)
     state.known.forEach { device ->
         KnownRow(device, onClick = { onOpen(DeviceRoute.Device(device.key)) }, onConnect = { bluetooth.whenReady { model.connect(device.key) } })
-    }
-    // Always there once a device is added: what it sends shows when it connects.
-    OutlinedSurface(onClick = { onOpen(DeviceRoute.LiveData) }) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Lucide.SlidersHorizontal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.devices_liveData), fontWeight = FontWeight.ExtraBold)
-                Text(stringResource(R.string.devices_liveDataHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }
 
@@ -196,7 +185,6 @@ private fun DeviceAvatar(kind: DeviceKind?, on: Boolean, size: Int = 48) {
 /** The screens Settings › Devices opens over the tabs. */
 sealed interface DeviceRoute {
     data object Add : DeviceRoute
-    data object LiveData : DeviceRoute
     data class LiveDataDetails(val quantity: Quantity) : DeviceRoute
     data class Device(val key: String) : DeviceRoute
 }
