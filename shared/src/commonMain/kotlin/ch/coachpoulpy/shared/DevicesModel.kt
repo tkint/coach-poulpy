@@ -53,8 +53,6 @@ data class KnownDeviceUi(
     val autoConnect: Boolean,
     /** What it measures, as far as the app knows: its kind's usual numbers and any it has sent. */
     val provides: List<Quantity>,
-    /** Of [provides], what the live screen takes from this device right now. */
-    val usedFor: List<Quantity>,
     /** Why connecting failed, in English: shown as a detail under a localized title. */
     val error: String?,
     /** Connected, and expected to send these, but silent for a while: "not sharing". */
@@ -66,21 +64,11 @@ data class KnownDeviceUi(
 /** A device the scan found that is not added yet. [kind] null: it lists no known service, so it is tried as a treadmill. */
 data class FoundDeviceUi(val key: String, val name: String, val kind: DeviceKind?, val rssi: Int)
 
-data class SourceOption(val key: String, val name: String)
-
-/** The device used for one [quantity]: [choiceKey] null is automatic. */
-data class SourceUi(val quantity: Quantity, val choiceKey: String?, val options: List<SourceOption>)
-
 data class DevicesUiState(
     val known: List<KnownDeviceUi> = emptyList(),
     val scanning: Boolean = false,
     val found: List<FoundDeviceUi> = emptyList(),
     val error: String? = null,
-    /**
-     * Only quantities that more than one added device measures: the others have nothing to choose.
-     * CLEANUP: #591 the old Data sources screen on iOS still reads this; drop it with that screen, [KnownDeviceUi.usedFor] and [KnownDeviceUi.provides] if unused.
-     */
-    val sources: List<SourceUi> = emptyList(),
     val connectedCount: Int = 0,
     /**
      * Just launched, with added devices that connect on their own, before [DevicesModel.connectAutomatically]
@@ -544,7 +532,6 @@ class DevicesModel(
     private fun provides(device: Known): Set<Quantity> = links[device.key]?.seen ?: defaults(device.kind)
 
     private fun publish() {
-        val used = Quantity.entries.associateWith { source(it)?.known?.key }
         val rows = known.map { device ->
             val link = links[device.key]
             val provides = Quantity.entries.filter { it in provides(device) }
@@ -561,16 +548,10 @@ class DevicesModel(
                 batteryPercent = link?.battery,
                 autoConnect = device.autoConnect,
                 provides = provides,
-                usedFor = provides.filter { used[it] == device.key },
                 error = failures[device.key],
                 notSharing = notSharing(link),
                 signal = link?.signal?.quality(clock.now()),
             )
-        }
-        val sources = Quantity.entries.mapNotNull { quantity ->
-            val options = known.filter { quantity in provides(it) }.map { SourceOption(it.key, it.name) }
-            if (options.size < 2) return@mapNotNull null
-            SourceUi(quantity, memory.getString(sourceKey(quantity))?.takeIf { key -> options.any { it.key == key } }, options)
         }
         val knownKeys = known.map { it.key }.toSet()
         _available.value = links.values.filter { it.status == ConnectionStatus.CONNECTED }.flatMap { it.seen }.toSet()
@@ -580,7 +561,6 @@ class DevicesModel(
                 found = found.values
                     .filter { device -> device.id !in knownKeys }
                     .map { d -> FoundDeviceUi(d.id, d.name ?: d.id, d.kind, d.rssi) },
-                sources = sources,
                 connectedCount = links.values.count { link -> link.status == ConnectionStatus.CONNECTED },
                 startingUp = startingUp,
                 liveData = Quantity.entries.mapNotNull { q -> liveCard(q) },

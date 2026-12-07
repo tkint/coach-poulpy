@@ -14,6 +14,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Clock
@@ -36,6 +37,16 @@ class StepCounter(
         if (walked <= 0) return
         val local = at.toLocalDateTime(zone())
         store.addSteps(local.date, local.hour, walked)
+    }
+
+    /**
+     * Adds [steps] walked in the local hour of [atEpochMillis], for a phone that keeps its own history (iOS's motion
+     * data), which the app reads back hour by hour instead of a running total.
+     */
+    fun add(steps: Long, atEpochMillis: Long) {
+        if (steps <= 0) return
+        val local = Instant.fromEpochMilliseconds(atEpochMillis).toLocalDateTime(zone())
+        store.addSteps(local.date, local.hour, steps)
     }
 
     private companion object {
@@ -71,7 +82,43 @@ data class HealthDay(
     val activeKcal: Int?,
     val distanceMeters: Double?,
     val restingHeartRate: Int?,
-)
+) {
+    companion object {
+        /**
+         * For Swift, which reads Apple Health in epoch milliseconds: steps by the hour and by the day that start at each
+         * of [hourStarts] and [dayStarts], placed in the phone's local time.
+         */
+        fun of(
+            hourStarts: List<Long>,
+            hourSteps: List<Long>,
+            dayStarts: List<Long>,
+            daySteps: List<Long>,
+            activeKcal: Double?,
+            distanceMeters: Double?,
+            restingHeartRate: Double?,
+        ): HealthDay = of(hourStarts, hourSteps, dayStarts, daySteps, activeKcal, distanceMeters, restingHeartRate, TimeZone.currentSystemDefault())
+
+        internal fun of(
+            hourStarts: List<Long>,
+            hourSteps: List<Long>,
+            dayStarts: List<Long>,
+            daySteps: List<Long>,
+            activeKcal: Double?,
+            distanceMeters: Double?,
+            restingHeartRate: Double?,
+            zone: TimeZone,
+        ): HealthDay {
+            fun local(millis: Long) = Instant.fromEpochMilliseconds(millis).toLocalDateTime(zone)
+            return HealthDay(
+                hours = hourStarts.zip(hourSteps).map { (start, steps) -> local(start).let { StepHour(it.date, it.hour, steps) } },
+                days = dayStarts.zip(daySteps).associate { (start, steps) -> local(start).date to steps },
+                activeKcal = activeKcal?.toInt(),
+                distanceMeters = distanceMeters,
+                restingHeartRate = restingHeartRate?.toInt(),
+            )
+        }
+    }
+}
 
 /** What You's Today cards show; a null value has nothing to show yet. */
 data class TodayState(
@@ -98,7 +145,7 @@ data class TodayState(
 class TodayModel(
     store: LocalStore,
     private val devices: DevicesModel,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val clock: Clock = Clock.System,
     private val zone: () -> TimeZone = { TimeZone.currentSystemDefault() },
 ) {
@@ -141,6 +188,12 @@ class TodayModel(
         )
     }.stateIn(scope, SharingStarted.Eagerly, TodayState(null, null, null, emptyMap(), null, null, null))
 
+    /** The latest state, for Swift, which cannot read a StateFlow's typed value. */
+    val current: TodayState get() = state.value
+
+    /** Callback form of [state] for Swift. Returns a handle to stop watching. */
+    fun watch(onChange: (TodayState) -> Unit): Cancellable = state.watchIn(scope, onChange)
+
     companion object {
         /** The steps source when a health app (Health Connect, Apple Health) counts them. */
         const val HEALTH = DevicesModel.HEALTH_APP
@@ -161,7 +214,14 @@ enum class StepsBarUnit { HOUR, DAY, MONTH }
 data class StepsChart(val unit: StepsBarUnit, val starts: List<LocalDate>, val steps: List<Long>, val currentIndex: Int) {
     val total: Long get() = steps.sum()
 
+    /** [starts] at local midnight in epoch milliseconds, for Swift's date formatting. */
+    val startMillis: List<Long> get() = starts.map { it.atStartOfDayIn(TimeZone.currentSystemDefault()).toEpochMilliseconds() }
+
     companion object {
+        /** For Swift: the chart as of now, in the phone's time zone. */
+        fun now(period: StepsPeriod, today: TodaySteps?, byDay: Map<LocalDate, Long>): StepsChart =
+            of(period, today, byDay, Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()))
+
         fun of(period: StepsPeriod, today: TodaySteps?, byDay: Map<LocalDate, Long>, now: LocalDateTime): StepsChart {
             val date = now.date
             return when (period) {

@@ -111,6 +111,12 @@ extension AppGraph {
         return Observed(model, current: model.state.value as! DevicesUiState, watch: model.watch, close: { _ in })
     }
 
+    /// You's Today, one for the app: it follows the devices and the steps counted through the day.
+    func observedToday() -> Observed<TodayModel, TodayState> {
+        let model = today(memory: UserDefaultsStore())
+        return Observed(model, current: model.current, watch: model.watch, close: { _ in })
+    }
+
     func observedLive() -> Observed<LiveModel, LiveUiState> {
         let model = live(memory: UserDefaultsStore(), languageCode: Language.code)
         return Observed(model, current: model.state.value as! LiveUiState, watch: model.watch, close: { _ in })

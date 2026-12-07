@@ -75,6 +75,10 @@
         <string>nunito_bold.ttf</string>
         <string>nunito_extrabold.ttf</string>
     </array>
+    <key>NSMotionUsageDescription</key>
+    <string>Coach Poulpy counts your steps through the day and during your walks and runs.</string>
+    <key>NSHealthShareUsageDescription</key>
+    <string>Coach Poulpy reads your steps, active energy, walking distance and resting heart rate to show your day on You.</string>
     <key>UIBackgroundModes</key>
     <array>
         <string>bluetooth-central</string>

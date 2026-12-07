@@ -121,4 +121,24 @@ class TodayModelTest {
         assertEquals(listOf(20L, 0, 0, 0, 0, 0, 300), chart.steps)
         assertEquals(6, chart.currentIndex)
     }
+
+    @Test
+    fun aHealthDayFromSwiftIsPlacedInLocalTime() {
+        val nine = at(9).toEpochMilliseconds()
+        val midnight = LocalDateTime(2026, 12, 7, 0, 0).toInstant(TimeZone.UTC).toEpochMilliseconds()
+        val health = HealthDay.of(listOf(nine), listOf(700L), listOf(midnight), listOf(4000L), 210.6, 2500.0, 55.0, TimeZone.UTC)
+        assertEquals(listOf(StepHour(day, 9, 700)), health.hours)
+        assertEquals(mapOf(day to 4000L), health.days)
+        assertEquals(210, health.activeKcal)
+        assertEquals(55, health.restingHeartRate)
+    }
+
+    @Test
+    fun stepsAddedFromAnHourlyHistoryGoToTheirHour() = runTest {
+        val store = LocalStore(DriverFactory())
+        val counter = StepCounter(store, MemoryStore()) { TimeZone.UTC }
+        counter.add(300, at(9).toEpochMilliseconds())
+        counter.add(200, at(9).toEpochMilliseconds())
+        assertEquals(listOf(StepHour(day, 9, 500)), store.stepHours(day).first())
+    }
 }

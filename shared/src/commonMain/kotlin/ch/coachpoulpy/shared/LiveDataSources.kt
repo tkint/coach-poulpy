@@ -99,7 +99,10 @@ class CadenceSteps(private val stride: () -> Double?) {
 }
 
 /** One value a source reported, for the comparison charts. */
-data class SourceSample(val at: Instant, val value: Double)
+data class SourceSample(val at: Instant, val value: Double) {
+    /** [at] in epoch milliseconds, for Swift. */
+    val atMillis: Long get() = at.toEpochMilliseconds()
+}
 
 /** The two sources that disagree most on a quantity: [percent] is of the larger of the two. */
 data class BiggestGap(val higherKey: String, val lowerKey: String, val difference: Double, val percent: Double)

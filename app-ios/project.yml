@@ -35,6 +35,12 @@ targets:
       - path: ../shared/build/generated/i18n/apple
         name: Strings
         buildPhase: resources
+    # Apple Health, read only, for You's Today. XcodeGen writes the file from these properties.
+    entitlements:
+      path: CoachPoulpy/CoachPoulpy.entitlements
+      properties:
+        com.apple.developer.healthkit: true
+        com.apple.developer.healthkit.access: []
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ch.coachpoulpy
