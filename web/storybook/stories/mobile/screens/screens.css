@@ -1289,3 +1289,11 @@
 .cp-screen .charts .plot .area { flex: 1; min-width: 0; background: linear-gradient(var(--cp-outline), var(--cp-outline)) top / 100% 1px no-repeat, linear-gradient(var(--cp-outline), var(--cp-outline)) center / 100% 1px no-repeat, linear-gradient(var(--cp-outline), var(--cp-outline)) bottom / 100% 1px no-repeat; }
 .cp-screen .charts .bars.labels { margin-top: 6px; padding-left: 52px; }
 .cp-screen .charts .bars.labels span { font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+/* The Data page: every live number as a tile like Live's, with the device it comes from; a tile with several sources opens its details. */
+.cp-screen .data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-sm); }
+.cp-screen .data-tile { position: relative; border-radius: var(--cp-radius-md); background: var(--cp-surface); border: 1px solid var(--cp-outline); color: var(--cp-on-surface); padding: 10px var(--cp-space-md); display: flex; flex-direction: column; text-align: start; }
+.cp-screen .data-tile .label { color: var(--cp-on-surface-variant); }
+.cp-screen .data-tile .big { font-size: 32px; line-height: 38px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.cp-screen .data-tile .unit { font-size: 13.5px; line-height: 18px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .data-tile .source { margin-top: var(--cp-space-xs); font-size: 12.5px; line-height: 16px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .data-tile > svg { position: absolute; top: 10px; right: 10px; color: var(--cp-on-surface-variant); }
