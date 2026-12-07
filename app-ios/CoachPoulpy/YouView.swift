@@ -163,7 +163,7 @@ struct YouView: View {
                 var parts = [activeTime(stats.activeSeconds)]
                 if stats.distanceMeters > 0 { parts.append(Units.shared.distance(meters: stats.distanceMeters, system: units, decimals: 1).text) }
                 list.append(Card(id: "sessions", label: L("you.sessions"), value: "\(stats.sessions)", line: parts.joined(separator: " · "), highlighted: true))
-            } else if choice.block == StatBlock.timeGraph || choice.block == StatBlock.distanceGraph {
+            } else if choice.block == StatBlock.timeGraph || choice.block == StatBlock.distanceGraph || choice.block == StatBlock.stepsGraph {
                 flush()
                 sections.append(.graph(choice.block, showEmpty: !emptyShown))
                 emptyShown = true
@@ -315,6 +315,7 @@ struct EditStatisticsView: View {
         if block == StatBlock.sessionsAndTime { return L("you.blockSessions") }
         if block == StatBlock.timeGraph { return L("you.blockGraphTime") }
         if block == StatBlock.distanceGraph { return L("you.blockGraphDistance") }
+        if block == StatBlock.stepsGraph { return L("you.blockGraphSteps") }
         return L("you.blockRecords")
     }
 }

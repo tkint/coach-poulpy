@@ -24,6 +24,8 @@ struct WeeklyGraphCard: View {
             if showEmpty {
                 EmptyState(title: Text("you.graphsEmptyTitle"), message: Text("you.graphsEmptyBody"), image: "PoulpyMoodHappy")
             }
+        } else if block == StatBlock.stepsGraph {
+            stepsCard(items)
         } else if block == StatBlock.timeGraph {
             timeCard(items)
         } else {
@@ -37,6 +39,17 @@ struct WeeklyGraphCard: View {
             heading: L("you.blockGraphTime"), title: L("you.graphsTime\(suffix)"), info: infoText, labels: items.map(barLabel),
             values: items.map { Double($0.activeSeconds) }, top: Double(topSeconds),
             tick: { compactTime(Int64($0)) }, empty: nil,
+            current: PoulpyColor.primary, past: GraphColor.timePast
+        )
+    }
+
+    /// Steps are drawn like the time chart, in the primary blue.
+    private func stepsCard(_ items: [ChartBar]) -> some View {
+        let steps = items.map { Double($0.steps) }
+        return GraphCard(
+            heading: L("you.blockGraphSteps"), title: L("you.graphsSteps\(suffix)"), info: infoText, labels: items.map(barLabel),
+            values: steps, top: ChartScale.shared.niceTop(value: steps.max() ?? 0),
+            tick: { compactCount($0) }, empty: L("you.graphsNoSteps"),
             current: PoulpyColor.primary, past: GraphColor.timePast
         )
     }
@@ -228,4 +241,11 @@ private func compactTime(_ seconds: Int64) -> String {
 /// A localized string with printf-style arguments, as in Localizable.strings.
 private func L(_ key: String, _ args: CVarArg...) -> String {
     String(format: NSLocalizedString(key, comment: ""), locale: Locale.current, arguments: args)
+}
+
+/// A step count short enough for the scale: "800", "6k", "1.5k", "2M".
+private func compactCount(_ value: Double) -> String {
+    let (scaled, suffix): (Double, String) = value >= 1_000_000 ? (value / 1_000_000, "M") : value >= 1_000 ? (value / 1_000, "k") : (value, "")
+    let digits = scaled.truncatingRemainder(dividingBy: 1) == 0 ? 0 : 1
+    return scaled.formatted(.number.precision(.fractionLength(digits))) + suffix
 }

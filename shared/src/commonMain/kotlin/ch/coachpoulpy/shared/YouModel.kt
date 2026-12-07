@@ -37,6 +37,9 @@ enum class StatBlock(val key: String) {
     /** The distance bar chart, a bar per day, month or year following the period. */
     DISTANCE_GRAPH("graphDistance"),
 
+    /** The steps bar chart, a bar per day, month or year following the period; sessions without a steps count add none. */
+    STEPS_GRAPH("graphSteps"),
+
     /** The Weight card, the longest run and the full octopuses. */
     RECORDS_AND_WEIGHT("records"),
 }
@@ -85,7 +88,7 @@ data class PeriodStats(
 enum class BarUnit { DAY, MONTH, YEAR }
 
 /** One bar: the sessions that started in the day, month or year that begins at [startMillis], local time. */
-data class ChartBar(val startMillis: Long, val sessions: Int, val activeSeconds: Long, val distanceMeters: Double)
+data class ChartBar(val startMillis: Long, val sessions: Int, val activeSeconds: Long, val distanceMeters: Double, val steps: Long = 0)
 
 /**
  * The bars of the Weekly graphs, oldest first; the last one is the current day, week, month or year.
@@ -120,6 +123,7 @@ data class PeriodBars(val unit: BarUnit, val bars: List<ChartBar>) {
                     sessions = inBar.size,
                     activeSeconds = inBar.sumOf { it.activeSeconds },
                     distanceMeters = inBar.sumOf { it.distanceMeters ?: 0.0 },
+                    steps = inBar.sumOf { (it.estimatedSteps ?: 0).toLong() },
                 )
             }
             return PeriodBars(unit, bars)

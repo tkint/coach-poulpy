@@ -13,11 +13,11 @@ class YouModelTest {
     // Saturday 24 October 2026, noon.
     private val now = Instant.parse("2026-10-24T12:00:00Z")
 
-    private fun row(id: String, date: String, minutes: Int = 30, meters: Double? = null) = SessionRow(
+    private fun row(id: String, date: String, minutes: Int = 30, meters: Double? = null, steps: Int? = null) = SessionRow(
         id = id, title = id, kind = SessionKind.WORKOUT, formatLabel = null,
         startedAtMillis = LocalDate.parse(date).atStartOfDayIn(zone).toEpochMilliseconds() + 9 * 3_600_000L,
         activeSeconds = minutes * 60L, setsDone = null, setsSkipped = null, setsPlanned = null, distanceMeters = meters,
-        averageSpeedKmh = null, averageHeartRateBpm = null, maxHeartRateBpm = null, energyKcal = null, estimatedSteps = null,
+        averageSpeedKmh = null, averageHeartRateBpm = null, maxHeartRateBpm = null, energyKcal = null, estimatedSteps = steps,
     )
 
     private val rows = listOf(
@@ -77,7 +77,7 @@ class YouModelTest {
         assertEquals("records:0,sessions:1", saved)
         // The blocks missing from the saved text come last, shown.
         assertEquals(
-            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.TIME_GRAPH, true), StatBlockChoice(StatBlock.DISTANCE_GRAPH, true)),
+            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.TIME_GRAPH, true), StatBlockChoice(StatBlock.DISTANCE_GRAPH, true), StatBlockChoice(StatBlock.STEPS_GRAPH, true)),
             StatBlocks.parse(saved),
         )
     }
@@ -91,7 +91,7 @@ class YouModelTest {
     @Test
     fun aBlockMissingFromTheSavedTextIsAddedLastAndShown() {
         assertEquals(
-            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.TIME_GRAPH, true), StatBlockChoice(StatBlock.DISTANCE_GRAPH, true)),
+            listOf(StatBlockChoice(StatBlock.RECORDS_AND_WEIGHT, false), StatBlockChoice(StatBlock.SESSIONS_AND_TIME, true), StatBlockChoice(StatBlock.TIME_GRAPH, true), StatBlockChoice(StatBlock.DISTANCE_GRAPH, true), StatBlockChoice(StatBlock.STEPS_GRAPH, true)),
             StatBlocks.parse("records:0,gone:1"),
         )
     }
@@ -99,19 +99,19 @@ class YouModelTest {
     @Test
     fun movingABlockPutsItAtThatPlace() {
         val moved = StatBlocks.move(StatBlocks.DEFAULT, StatBlock.RECORDS_AND_WEIGHT, 0)
-        assertEquals(listOf(StatBlock.RECORDS_AND_WEIGHT, StatBlock.SESSIONS_AND_TIME, StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH), moved.map { it.block })
+        assertEquals(listOf(StatBlock.RECORDS_AND_WEIGHT, StatBlock.SESSIONS_AND_TIME, StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH, StatBlock.STEPS_GRAPH), moved.map { it.block })
         assertEquals(StatBlocks.DEFAULT, StatBlocks.move(moved, StatBlock.RECORDS_AND_WEIGHT, 5))
     }
 
     @Test
     fun switchingABlockOffKeepsItsPlace() {
         val off = StatBlocks.show(StatBlocks.DEFAULT, StatBlock.SESSIONS_AND_TIME, false)
-        assertEquals(listOf(false, true, true, true), off.map { it.shown })
+        assertEquals(listOf(false, true, true, true, true), off.map { it.shown })
     }
 
     @Test
     fun eachGraphIsItsOwnBlockAfterSessionsAndTimeByDefault() {
-        assertEquals(listOf(StatBlock.SESSIONS_AND_TIME, StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH, StatBlock.RECORDS_AND_WEIGHT), StatBlocks.DEFAULT.map { it.block })
+        assertEquals(listOf(StatBlock.SESSIONS_AND_TIME, StatBlock.TIME_GRAPH, StatBlock.DISTANCE_GRAPH, StatBlock.STEPS_GRAPH, StatBlock.RECORDS_AND_WEIGHT), StatBlocks.DEFAULT.map { it.block })
     }
 
     @Test
@@ -182,5 +182,24 @@ class YouModelTest {
     @Test
     fun noActivityIsZeroSeconds() {
         assertEquals(0L, PeriodBars.of(emptyList(), StatsPeriod.DAYS_7, now, zone).bars.last().activeSeconds)
+    }
+
+    @Test
+    fun aBarAddsUpTheStepsOfItsSessionsAndASessionWithoutStepsAddsNone() {
+        val withSteps = listOf(
+            row("morning", "2026-10-24", steps = 4200),
+            row("evening", "2026-10-24", steps = 3100),
+            row("noSteps", "2026-10-23", meters = 2000.0),
+        )
+        val bars = PeriodBars.of(withSteps, StatsPeriod.DAYS_7, now, zone).bars
+        assertEquals(7300L, bars.last().steps)
+        assertEquals(0L, bars[bars.lastIndex - 1].steps)
+    }
+
+    @Test
+    fun stepsFollowTheSameBarsAsTheOtherGraphsForYearAndAllTime() {
+        val withSteps = listOf(row("a", "2026-10-24", steps = 5000), row("b", "2026-10-02", steps = 2500), row("c", "2025-03-05", steps = 900))
+        assertEquals(7500L, PeriodBars.of(withSteps, StatsPeriod.YEAR, now, zone).bars.last().steps)
+        assertEquals(listOf(900L, 0L, 7500L), PeriodBars.of(withSteps, StatsPeriod.ALL_TIME, now, zone).bars.map { it.steps })
     }
 }
