@@ -196,7 +196,7 @@ fun CoachPoulpyRoot(
                     language = language,
                     page = settingsPage,
                     onPage = {
-                        if (devicesFromLive && it != SettingsPage.DEVICE_LIST) {
+                        if (devicesFromLive && it != SettingsPage.DEVICES) {
                             devicesFromLive = false
                             settingsPage = SettingsPage.HUB
                             tab = Tab.HOME
@@ -245,7 +245,7 @@ fun CoachPoulpyRoot(
                 language,
                 onManageDevices = {
                     devicesFromLive = true
-                    settingsPage = SettingsPage.DEVICE_LIST
+                    settingsPage = SettingsPage.DEVICES
                     tab = Tab.YOU
                     back = null
                     route = null

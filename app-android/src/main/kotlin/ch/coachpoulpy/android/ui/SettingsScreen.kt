@@ -91,14 +91,14 @@ fun SettingsScreen(
         SettingsPage.ACCOUNT_EXPORT -> AccountExportPage(up, modifier)
         SettingsPage.WEIGHT -> BodyScreen(graph, BodyMetric.WEIGHT, language, up, modifier)
         SettingsPage.HEIGHT -> BodyScreen(graph, BodyMetric.HEIGHT, language, up, modifier)
-        SettingsPage.DEVICES -> LiveDataScreen(graph, up, onDevices = { onPage(SettingsPage.DEVICE_LIST) }, onOpen = onOpen, modifier = modifier)
-        SettingsPage.DEVICE_LIST -> DevicesPage(graph, up, onOpen, modifier)
+        SettingsPage.DEVICES -> DevicesPage(graph, up, onOpen, onDataSources = { onPage(SettingsPage.DATA_SOURCES) }, modifier)
+        SettingsPage.DATA_SOURCES -> LiveDataScreen(graph, up, onOpen, modifier)
         SettingsPage.EDIT_STATISTICS -> EditStatisticsScreen(graph, language, up, modifier)
     }
 }
 
 @Composable
-internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit) {
+internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit, onDataSources: () -> Unit) {
     val context = LocalContext.current
     val model = remember(graph) { graph.devices(AppPreferences(context)) }
     val state by model.state.collectAsStateWithLifecycle()
@@ -119,6 +119,20 @@ internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit)
     SectionLabel(R.string.devices_yours)
     state.known.forEach { device ->
         KnownRow(device, onClick = { onOpen(DeviceRoute.Device(device.key)) }, onConnect = { bluetooth.whenReady { model.connect(device.key) } })
+    }
+    Spacer(Modifier.size(PoulpySpace.xs))
+    OutlinedSurface(onClick = onDataSources) {
+        Row(Modifier.padding(PoulpySpace.sm), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Lucide.SlidersHorizontal, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.devices_dataSources), fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.devices_dataSourcesHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }
 
