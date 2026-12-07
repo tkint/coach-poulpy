@@ -7,7 +7,7 @@ import screenLiveDataMainActivityOff from './live-data-main-activity-off.html?ra
 // Replaces the Live data row of the devices list in "Devices and live data" once agreed.
 const meta = {
   title: "Mobile/Screens/You/Live data as the main screen",
-  tags: ['!autodocs', 'draft'],
+  tags: ['!autodocs', 'agreed'],
   parameters: { layout: 'fullscreen', mockup: { issue: 585 }, docs: { canvas: { sourceState: 'none' } } },
 } satisfies Meta
 export default meta
