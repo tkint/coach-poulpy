@@ -120,7 +120,7 @@ fun LiveDataScreen(graph: AppGraph, onBack: () -> Unit, onDevices: () -> Unit, o
 
 /** One number's details: pick the source, compare the devices over the last minute, and for steps the stride length. */
 @Composable
-fun LiveDataDetailsScreen(graph: AppGraph, quantity: Quantity, onBack: () -> Unit) {
+fun LiveDataDetailsScreen(graph: AppGraph, quantity: Quantity, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val model = remember(graph) { graph.devices(AppPreferences(context)) }
     val state by model.state.collectAsStateWithLifecycle()
@@ -138,6 +138,7 @@ fun LiveDataDetailsScreen(graph: AppGraph, quantity: Quantity, onBack: () -> Uni
         details.card.title(),
         stringResource(if (steps) R.string.devices_stepsSub else R.string.devices_detailsSub),
         onBack,
+        modifier,
         topPadding = PoulpySpace.md,
         spacing = 12.dp,
     ) {
