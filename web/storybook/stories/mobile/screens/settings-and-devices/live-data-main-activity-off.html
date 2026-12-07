@@ -1,7 +1,12 @@
 <main class="phone" style="--frame-height: 1320px;">
-  <MobileTopBar title="Live data" leading="back" back-label="Back to devices" />
+  <MobileTopBar title="Live data" leading="back" back-label="Back to settings"><MobileIconButton icon="bluetooth" :icon-size="22" aria-label="Devices" /></MobileTopBar>
   <p class="app-bar-sub">What each device sends, and which one Live uses</p>
   <div class="settings-body" style="padding-top: var(--cp-space-md);">
+    <div class="source-card" id="allow-activity" data-component="source-card">
+      <div class="source-head"><strong>Count your steps with your phone</strong></div>
+      <p style="margin: 0; padding: 0 var(--cp-space-xs); font-size: 13px; line-height: 18px; color: var(--cp-on-surface-variant);">Allow physical activity so Poulpy can count your steps while you carry the phone.</p>
+      <div style="padding: var(--cp-space-sm) var(--cp-space-xs) 0;"><button type="button" class="pill-button">Allow</button></div>
+    </div>
     <div class="source-card" data-component="source-card" role="radiogroup" aria-label="Speed and distance">
       <button type="button" class="source-head source-head--link"><strong>Speed and distance</strong><span class="live-tag">live</span><MobileIcon name="chevron-right" :size="22" /></button>
 <button type="button" role="radio" aria-checked="true" class="source-row"><span class="source-text"><strong>Automatic</strong><small>Foot pod</small></span><span class="source-value">9.8 km/h</span><MobileIcon name="check" :size="20" /></button>
@@ -28,8 +33,7 @@
     <div class="source-card" data-component="source-card">
       <button type="button" class="source-head source-head--link"><strong>Steps</strong><span class="live-tag">live</span><MobileIcon name="chevron-right" :size="22" /></button>
       <div role="radiogroup" aria-label="Steps">
-<button type="button" role="radio" aria-checked="true" class="source-row"><span class="source-text"><strong>Automatic</strong><small>Phone pedometer</small></span><span class="source-value">4 802</span><MobileIcon name="check" :size="20" /></button>
-<button type="button" role="radio" aria-checked="false" class="source-row"><span class="source-text"><strong>Phone pedometer</strong><small>Measured · live · carried phone only</small></span><span class="source-value">4 802</span></button>
+<button type="button" role="radio" aria-checked="true" class="source-row"><span class="source-text"><strong>Automatic</strong><small>Estimate from cadence</small></span><span class="source-value">≈ 4 790</span><MobileIcon name="check" :size="20" /></button>
 <button type="button" role="radio" aria-checked="false" class="source-row"><span class="source-text"><strong>Estimate from cadence</strong><small>Calculated · live · 0.82 m stride</small></span><span class="source-value">≈ 4 790</span></button>
 <button type="button" role="radio" aria-checked="false" class="source-row"><span class="source-text"><strong>Fitbit Air</strong><small>Measured · synced 4 min ago</small></span><span class="source-value">4 812</span></button>
       </div>
