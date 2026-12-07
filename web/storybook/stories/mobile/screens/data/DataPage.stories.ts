@@ -6,12 +6,12 @@ import screenDevicesDataSources from './devices-data-sources.html?raw'
 import screenDataSources from './data-sources.html?raw'
 import screenStepsToday from './steps-today.html?raw'
 
-// Today's live numbers on You, and where each reading comes from (#585). Numbers that only mean something during a
-// session (speed, pace, distance, cadence, incline) stay on Live. Once agreed, this replaces "Live data as the main
-// screen": Settings › Devices opens the devices list again, and its Data sources row opens the source picker.
+// Today's numbers on You, and where each reading comes from (#585). Numbers that only mean something during a
+// session (speed, pace, distance, cadence, incline) stay on Live. Settings › Devices opens the devices list, and its
+// Data sources row opens the source picker.
 const meta = {
   title: "Mobile/Screens/You/Today and data sources",
-  tags: ['!autodocs', 'draft'],
+  tags: ['!autodocs', 'agreed'],
   parameters: { layout: 'fullscreen', mockup: { issue: 585 }, docs: { canvas: { sourceState: 'none' } } },
 } satisfies Meta
 export default meta
