@@ -1301,3 +1301,16 @@
 .cp-screen .data-grid--three .data-tile { padding: 10px var(--cp-space-sm); }
 .cp-screen .data-grid--three .big { font-size: 24px; line-height: 30px; }
 .cp-screen .section-head .live-tag { margin-inline-start: auto; }
+/* You · Today: glance cards, one per reading, each opening its own page (Steps, Heart rate…). */
+.cp-screen .glance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-sm); }
+.cp-screen .glance-card { border-radius: var(--cp-radius-md); background: var(--cp-surface); border: 1px solid var(--cp-outline); color: var(--cp-on-surface); padding: var(--cp-space-md); display: flex; flex-direction: column; gap: 2px; text-align: start; min-height: 112px; }
+.cp-screen .glance-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--cp-on-surface-variant); margin-bottom: var(--cp-space-xs); }
+.cp-screen .glance-head > svg { color: var(--cp-primary); }
+.cp-screen .glance-card .big { font: var(--cp-type-headline); font-size: 26px; line-height: 32px; font-variant-numeric: tabular-nums; }
+.cp-screen .glance-card .big small { font-size: 14px; font-weight: 800; color: var(--cp-on-surface-variant); }
+.cp-screen .glance-card .line { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .glance-bars { height: 28px; margin-top: var(--cp-space-xs); gap: 3px; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cp-screen .glance-bars i { border-radius: 3px 3px 1px 1px; min-height: 2px; }
+.cp-screen .glance-hero { display: flex; flex-direction: column; align-items: center; padding: var(--cp-space-lg) 0 var(--cp-space-md); text-align: center; }
+.cp-screen .glance-hero .big { font: var(--cp-type-headline); font-size: 48px; line-height: 56px; font-variant-numeric: tabular-nums; }
+.cp-screen .glance-hero .line { font-size: 14px; font-weight: 700; color: var(--cp-on-surface-variant); }

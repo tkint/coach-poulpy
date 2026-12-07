@@ -4,6 +4,7 @@ import screenYouToday from './you-today.html?raw'
 import screenYouTodayActivityOff from './you-today-activity-off.html?raw'
 import screenDevicesDataSources from './devices-data-sources.html?raw'
 import screenDataSources from './data-sources.html?raw'
+import screenStepsToday from './steps-today.html?raw'
 
 // Today's live numbers on You, and where each reading comes from (#585). Numbers that only mean something during a
 // session (speed, pace, distance, cadence, incline) stay on Live. Once agreed, this replaces "Live data as the main
@@ -16,7 +17,7 @@ const meta = {
 export default meta
 type Story = StoryObj<typeof meta>
 
-/** You · Today: heart rate now, steps and energy so far today, each with the device it comes from. A tile opens that reading's sources. */
+/** You · Today: a glance card per reading (heart rate now and at rest, steps with the last 7 days, energy, distance). Each opens its own page. */
 export const YouToday: Story = {
   name: "You · Today",
   ...screen(screenYouToday),
@@ -25,6 +26,11 @@ export const YouToday: Story = {
 export const YouTodayActivityOff: Story = {
   name: "You · Today, phone activity off",
   ...screen(screenYouTodayActivityOff),
+}
+/** Steps, opened from its card: today against the usual, distance and energy, steps per hour, and the source, which opens Data sources. Heart rate, Energy and Distance pages follow the same layout. */
+export const StepsToday: Story = {
+  name: "Steps · today",
+  ...screen(screenStepsToday),
 }
 /** Settings › Devices: the devices list, with a Data sources row under it. */
 export const DevicesDataSources: Story = {
