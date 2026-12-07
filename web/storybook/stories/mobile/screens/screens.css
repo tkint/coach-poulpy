@@ -1289,3 +1289,28 @@
 .cp-screen .charts .plot .area { flex: 1; min-width: 0; background: linear-gradient(var(--cp-outline), var(--cp-outline)) top / 100% 1px no-repeat, linear-gradient(var(--cp-outline), var(--cp-outline)) center / 100% 1px no-repeat, linear-gradient(var(--cp-outline), var(--cp-outline)) bottom / 100% 1px no-repeat; }
 .cp-screen .charts .bars.labels { margin-top: 6px; padding-left: 52px; }
 .cp-screen .charts .bars.labels span { font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+/* The Data page: every live number as a tile like Live's, with the device it comes from; a tile with several sources opens its details. */
+.cp-screen .data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-sm); }
+.cp-screen .data-tile { position: relative; border-radius: var(--cp-radius-md); background: var(--cp-surface); border: 1px solid var(--cp-outline); color: var(--cp-on-surface); padding: 10px var(--cp-space-md); display: flex; flex-direction: column; text-align: start; }
+.cp-screen .data-tile .label { color: var(--cp-on-surface-variant); }
+.cp-screen .data-tile .big { font-size: 32px; line-height: 38px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.cp-screen .data-tile .unit { font-size: 13.5px; line-height: 18px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .data-tile .source { margin-top: var(--cp-space-xs); font-size: 12.5px; line-height: 16px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .data-tile > svg { position: absolute; top: 10px; right: 10px; color: var(--cp-on-surface-variant); }
+.cp-screen .data-grid--three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.cp-screen .data-grid--three .data-tile { padding: 10px var(--cp-space-sm); }
+.cp-screen .data-grid--three .big { font-size: 24px; line-height: 30px; }
+/* You · Today: glance cards, one per reading, each opening its own page (Steps, Heart rate…). */
+.cp-screen .glance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cp-space-sm); }
+.cp-screen .glance-card { border-radius: var(--cp-radius-md); background: var(--cp-surface); border: 1px solid var(--cp-outline); color: var(--cp-on-surface); padding: var(--cp-space-md); display: flex; flex-direction: column; gap: 2px; text-align: start; min-height: 112px; }
+.cp-screen .glance-head { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; color: var(--cp-on-surface-variant); margin-bottom: var(--cp-space-xs); }
+.cp-screen .glance-head > svg { color: var(--cp-primary); }
+.cp-screen .glance-card .big { font: var(--cp-type-headline); font-size: 26px; line-height: 32px; font-variant-numeric: tabular-nums; }
+.cp-screen .glance-card .big small { font-size: 14px; font-weight: 800; color: var(--cp-on-surface-variant); }
+.cp-screen .glance-card .line { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .glance-hero { display: flex; flex-direction: column; align-items: center; padding: var(--cp-space-lg) 0 var(--cp-space-md); text-align: center; }
+.cp-screen .glance-hero .big { font: var(--cp-type-headline); font-size: 48px; line-height: 56px; font-variant-numeric: tabular-nums; }
+.cp-screen .glance-hero .line { font-size: 14px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .connect-row { display: flex; align-items: center; gap: var(--cp-space-sm); padding: var(--cp-space-xs) var(--cp-space-xs) var(--cp-space-xs) var(--cp-space-md); border-radius: var(--cp-radius-md); background: var(--cp-surface); border: 1px solid var(--cp-outline); }
+.cp-screen .connect-row > svg { color: var(--cp-primary); flex: none; }
+.cp-screen .connect-row > span { flex: 1; min-width: 0; font-size: 13.5px; line-height: 18px; font-weight: 700; }
