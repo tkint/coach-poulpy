@@ -1,0 +1,13 @@
+<main class="phone">
+
+  <MobileTopBar title="Devices" leading="back" back-label="Back to settings"><MobileIconButton icon="plus" :icon-size="22" filled aria-label="Add a device" /></MobileTopBar>
+  <div class="settings-body" style="padding-top: var(--cp-space-lg);">
+    <span class="label label-row">Your devices</span>
+    <button type="button" class="device-row" data-component="device-row"><span class="device-icon" aria-hidden="true"><MobileIcon name="gauge" /><span class="presence"></span></span><span class="device-text"><strong>Home treadmill</strong><span class="state">Connected</span><small>Speed, distance, incline, energy</small></span><span class="chevron-right"><MobileIcon name="chevron-right" :size="22" /></span></button>
+    <button type="button" class="device-row" data-component="device-row"><span class="device-icon" aria-hidden="true"><MobileIcon name="footprints" /><span class="presence"></span></span><span class="device-text"><strong>Foot pod</strong><span class="state">Connected · battery 80%</span><small>Speed, distance, cadence</small></span><span class="chevron-right"><MobileIcon name="chevron-right" :size="22" /></span></button>
+    <button type="button" class="device-row" data-component="device-row"><span class="device-icon" aria-hidden="true"><MobileIcon name="heart-pulse" /><span class="presence"></span></span><span class="device-text"><strong>Heart rate band</strong><span class="state">Connected · battery 60%</span><small>Heart rate</small></span><span class="chevron-right"><MobileIcon name="chevron-right" :size="22" /></span></button>
+    <span class="label label-row">Health apps</span>
+    <button type="button" class="device-row" data-component="device-row"><span class="device-icon" aria-hidden="true"><MobileIcon name="heart-handshake" /><span class="presence"></span></span><span class="device-text"><strong>Health Connect</strong><span class="state">Connected · synced 2 min ago</span><small>Steps, energy, resting heart rate</small></span><span class="chevron-right"><MobileIcon name="chevron-right" :size="22" /></span></button>
+    <button type="button" class="list-row" id="data-sources" data-component="list-row" style="border-radius: var(--cp-radius-lg); padding: var(--cp-space-sm); margin-top: var(--cp-space-sm);"><span class="row-icon" aria-hidden="true"><MobileIcon name="sliders-horizontal" :size="22" /></span><span class="row-text"><strong>Data sources</strong><span>Which device each reading comes from</span></span><span class="chevron"><MobileIcon name="chevron-right" :size="20" /></span></button>
+  </div>
+</main>
