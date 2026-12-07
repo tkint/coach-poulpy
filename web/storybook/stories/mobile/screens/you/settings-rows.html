@@ -1,0 +1,25 @@
+<main class="phone">
+  <MobileTopBar title="Settings" leading="back" />
+  <div class="form-body" style="padding-top: var(--cp-space-lg);">
+    <span class="label label-row">Appearance</span>
+    <div class="settings-list" id="appearance">
+      <MobileSettingsRow id="theme" icon="sun-moon" title="Theme" detail="System" />
+    </div>
+    <span class="field-note">System follows your phone’s light or dark mode.</span>
+    <span class="label label-row" style="margin-top: var(--cp-space-sm);">Region</span>
+    <div class="settings-list" id="region">
+      <MobileSettingsRow id="language" icon="languages" title="Language" detail="System" />
+      <MobileSettingsRow id="units" icon="ruler" title="Units" detail="Metric · km, km/h, kg, cm" />
+    </div>
+    <span class="field-note">Imperial uses mi, mph, lb, ft and in. Weight and height you logged are converted, never changed.</span>
+    <span class="label label-row" style="margin-top: var(--cp-space-sm);">App</span>
+    <div class="settings-list" id="app">
+      <MobileSettingsRow icon="gauge" title="Devices" detail="3 connected · treadmill, foot pod, heart rate band" />
+      <MobileSettingsRow id="app-icon" picture="../../../poulpy/mood_happy.svg" title="App icon" detail="Happy · default" />
+    </div>
+    <span class="label label-row" style="margin-top: var(--cp-space-sm);">About</span>
+    <div class="settings-list" id="about">
+      <MobileSettingsRow icon="info" title="About Coach Poulpy" detail="Version 0.1 · data stays on this phone" />
+    </div>
+  </div>
+</main>
