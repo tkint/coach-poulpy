@@ -868,6 +868,7 @@
     "todayDistance": "Distance",
     "todayWalked": "Marchée aujourd’hui",
     "todayConnectHealth": "Comptez toute votre journée avec Health Connect",
+    "todayConnectAppleHealth": "Comptez toute votre journée avec Apple Santé",
     "todayConnect": "Connecter",
     "todayPhoneOnly": "Utiliser seulement le téléphone",
     "stepsUnit": "pas",
@@ -879,6 +880,7 @@
     "stepsSource": "Source",
     "stepsAutomatic": "Automatique · {source}",
     "healthConnect": "Health Connect",
+    "appleHealth": "Apple Santé",
     "healthApps": "Apps santé",
     "healthConnected": "Connecté",
     "healthReads": "Pas, énergie, fréquence cardiaque au repos"

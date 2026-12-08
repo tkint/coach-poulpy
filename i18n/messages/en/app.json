@@ -868,6 +868,7 @@
     "todayDistance": "Distance",
     "todayWalked": "Walked today",
     "todayConnectHealth": "Count your whole day with Health Connect",
+    "todayConnectAppleHealth": "Count your whole day with Apple Health",
     "todayConnect": "Connect",
     "todayPhoneOnly": "Use the phone only",
     "stepsUnit": "steps",
@@ -879,6 +880,7 @@
     "stepsSource": "Source",
     "stepsAutomatic": "Automatic · {source}",
     "healthConnect": "Health Connect",
+    "appleHealth": "Apple Health",
     "healthApps": "Health apps",
     "healthConnected": "Connected",
     "healthReads": "Steps, energy, resting heart rate"

@@ -96,6 +96,11 @@ struct RootView: View {
         .modifier(ImportPresenter(graph: graph, incoming: $incoming))
         // The email confirmed on another device while the app is open: Email confirmed, over whatever is on screen.
         .onAppear(perform: updateConfirmationWatch)
+        // The phone's steps feed Live and Today once Motion & Fitness is allowed (asked from Live or Today).
+        .onAppear {
+            let memory = UserDefaultsStore()
+            PhoneSteps.shared.configure(devices: graph.devices(memory: memory), counter: graph.stepCounter(memory: memory))
+        }
         .onChange(of: scenePhase) { _ in updateConfirmationWatch() }
         .onReceive(accountState.$value) { _ in updateConfirmationWatch() }
         .onReceive(confirmedElsewhere.$value) { confirmed in
