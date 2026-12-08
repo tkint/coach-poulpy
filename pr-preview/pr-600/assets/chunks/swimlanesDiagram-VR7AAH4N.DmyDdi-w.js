@@ -1,8 +1,0 @@
-import{c as r,s as e}from"./flowDiagram-HODETNUW.Bqz8BEUB.js";import{_ as a}from"../app.b6skPold.js";import"./chunk-5VM5RSS4.Dn8yS5C7.js";import"./chunk-XXDRQBXY.CpRqsFuv.js";import"./chunk-POPQ4Y6H.BRanHi-7.js";import"./chunk-F27PBJKO.CG3ndhnO.js";import"./channel.BZQIbf04.js";import"./framework.KaOpoFco.js";import"./theme.B6j-E0bY.js";var o=a(t=>`${e(t)}
-  .swimlane.cluster rect {
-    stroke: ${t.clusterBorder} !important;
-  }
-  [data-look="neo"].cluster rect {
-    filter: none;
-  }
-`,"getStyles"),m=o,y=r({defaultLayout:"swimlane",styles:m});export{y as diagram};
