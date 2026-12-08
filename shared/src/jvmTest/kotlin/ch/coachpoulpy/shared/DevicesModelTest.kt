@@ -12,6 +12,18 @@ import kotlinx.coroutines.test.runTest
 
 class DevicesModelTest {
     @Test
+    fun anAddedDeviceThatIsNotConnectedIsStillASource() = runTest {
+        val memory = MemoryStore()
+        memory.putString("devices.known", "TREADMILL\tmanual\tAA:BB\tDomyos")
+        val devices = DevicesModel(FakeCentral(), memory, backgroundScope)
+        runCurrent()
+        val row = devices.state.value.liveData.single { it.quantity == Quantity.SPEED }.rows.single()
+        assertEquals("Domyos", row.name)
+        assertEquals(false, row.connected)
+        assertNull(row.value)
+    }
+
+    @Test
     fun foundDevicesKeepTheirPlaceWhileTheScanRuns() = runTest {
         val central = FakeCentral()
         val advertisements = Channel<FoundDevice>(Channel.UNLIMITED)
