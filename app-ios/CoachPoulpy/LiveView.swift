@@ -334,7 +334,11 @@ struct LiveView: View {
                 followMode
             }
             HStack(spacing: 8) {
-                Button { model.startRecording(key: state.selected) } label: {
+                Button {
+                    // The phone's step counter: iOS asks for Motion & Fitness the first time, never blocking the recording.
+                    PhoneSteps.shared.start()
+                    model.startRecording(key: state.selected)
+                } label: {
                     Text(LocalizedStringKey(state.hasTreadmill && state.followTreadmill ? "live.waitTreadmill" : "treadmill.start"))
                         .frame(maxWidth: .infinity)
                 }

@@ -8,6 +8,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -127,5 +128,87 @@ class LiveDataSourcesTest {
         assertEquals(emptyList(), band().notSharing)
         assertEquals(0, band().signal!!.gaps)
         assertEquals(listOf(139.0), devices.history.series(Quantity.HEART_RATE)["BAND"]!!.map { it.value })
+    }
+
+    private fun TestScope.model(central: FakeCentral): DevicesModel {
+        val clock = object : Clock {
+            override fun now() = start + (testScheduler.currentTime / 1000).seconds
+        }
+        return DevicesModel(central, MemoryStore(), backgroundScope, clock)
+    }
+
+    @Test
+    fun oneCardPerNumberWithAnAutomaticRowWhenSeveralDevicesSendIt() = runTest {
+        val central = FakeCentral()
+        val devices = model(central)
+        devices.startScan()
+        runCurrent()
+        devices.add("AA:BB")
+        devices.add("POD")
+        devices.add("BAND")
+        runCurrent()
+        central.treadmill.send(speedCentiKmh = 1000, meters = 100, bpm = 150)
+        central.pod.pod(metersPerSecond256 = 2_800, cadence = 168)
+        central.band.beat(142)
+        runCurrent()
+
+        val cards = devices.state.value.liveData.associateBy { it.quantity }
+        val speed = cards.getValue(Quantity.SPEED)
+        assertTrue(speed.hasDetails)
+        assertEquals(listOf(RowKind.AUTOMATIC, RowKind.DEVICE, RowKind.DEVICE), speed.rows.map { it.kind })
+        assertTrue(speed.rows.first().selected)
+        assertEquals("Test pod", speed.rows.first().name) // a pod on the body wins over the treadmill
+        assertEquals(listOf("Test pod", "Test treadmill"), speed.rows.drop(1).map { it.name }.sorted())
+
+        // One source: no automatic row, nothing to compare, the only row is ticked.
+        val cadence = cards.getValue(Quantity.CADENCE)
+        assertFalse(cadence.hasDetails)
+        assertEquals(listOf(RowKind.DEVICE), cadence.rows.map { it.kind })
+        assertEquals(168.0, cadence.rows.single().value)
+        assertTrue(cadence.rows.single().selected)
+
+        // Heart rate: the band and the treadmill both send it. Picking a source ticks its row instead of automatic.
+        val heart = cards.getValue(Quantity.HEART_RATE)
+        assertEquals("Test band", heart.rows.first().name)
+        devices.setSource(Quantity.HEART_RATE, "AA:BB")
+        val picked = devices.state.value.liveData.first { it.quantity == Quantity.HEART_RATE }
+        assertFalse(picked.rows.first().selected)
+        assertTrue(picked.rows.first { it.key == "AA:BB" }.selected)
+    }
+
+    @Test
+    fun theStepsCardPrefersThePhonePedometerAndComparesItWithTheCadenceEstimate() = runTest {
+        val central = FakeCentral()
+        val devices = model(central)
+        devices.startScan()
+        runCurrent()
+        devices.add("POD")
+        runCurrent()
+        devices.setHeight(175.0)
+        for (i in 1..10) {
+            advanceTimeBy(1.seconds)
+            central.pod.pod(metersPerSecond256 = 700, cadence = 120)
+            runCurrent()
+        }
+        // Only the estimate so far.
+        assertEquals(listOf(RowKind.CADENCE_ESTIMATE), devices.state.value.liveData.first { it.quantity == Quantity.STEPS }.rows.map { it.kind })
+
+        devices.reportPedometer(19)
+        val steps = devices.state.value.liveData.first { it.quantity == Quantity.STEPS }
+        assertEquals(listOf(RowKind.AUTOMATIC, RowKind.PHONE_PEDOMETER, RowKind.CADENCE_ESTIMATE), steps.rows.map { it.kind })
+        assertEquals(RowKind.PHONE_PEDOMETER, steps.rows.first().via)
+        assertEquals(Origin.CALCULATED, steps.rows.last().origin)
+
+        val details = devices.details(Quantity.STEPS)!!
+        assertEquals(setOf(DevicesModel.PEDOMETER, DevicesModel.ESTIMATE), details.series.map { it.key }.toSet())
+        assertEquals(0.82, details.strideMeters)
+        assertFalse(details.strideCalibrated)
+        assertTrue(details.gap!!.difference >= 0.0)
+
+        devices.setSource(Quantity.STEPS, DevicesModel.ESTIMATE)
+        assertTrue(devices.state.value.liveData.first { it.quantity == Quantity.STEPS }.rows.last().selected)
+
+        assertTrue(devices.calibrateStride(100, 75.0))
+        assertEquals(0.75, devices.details(Quantity.STEPS)!!.strideMeters)
     }
 }

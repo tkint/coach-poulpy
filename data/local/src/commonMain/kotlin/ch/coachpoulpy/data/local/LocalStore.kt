@@ -6,6 +6,7 @@ import ch.coachpoulpy.core.engine.SessionEvent
 import ch.coachpoulpy.core.model.BodyMeasurement
 import ch.coachpoulpy.core.model.BodyMeasurementChange
 import ch.coachpoulpy.core.model.BodyMetric
+import ch.coachpoulpy.core.model.StepHour
 import ch.coachpoulpy.core.model.PlannedWorkoutChange
 import ch.coachpoulpy.core.model.PlannedWorkoutDeletedChange
 import ch.coachpoulpy.core.model.SessionChange
@@ -147,6 +148,17 @@ class LocalStore(driverFactory: DriverFactory, internal val clock: Clock = Clock
         db.bodyMeasurementQueries.deleteMeasurement(metric.name, day.toString())
         record { BodyMeasurementChange(metric, day, null, clock.now()) }
     }
+
+    /** Adds [steps] to the local [hour] of [day]. */
+    fun addSteps(day: LocalDate, hour: Int, steps: Long) = db.transaction {
+        db.stepHourQueries.startHour(day.toString(), hour.toLong())
+        db.stepHourQueries.addSteps(steps, day.toString(), hour.toLong())
+    }
+
+    /** Every counted hour from [day] on, oldest first. */
+    fun stepHours(day: LocalDate): Flow<List<StepHour>> =
+        db.stepHourQueries.hoursSince(day.toString()) { d, hour, steps -> StepHour(LocalDate.parse(d), hour.toInt(), steps) }
+            .asFlow().mapToList(Dispatchers.IO)
 
     fun catalogExercises(): List<Exercise> =
         db.catalogEntryQueries.all().executeAsList().map { json.decodeFromString(Exercise.serializer(), it) }

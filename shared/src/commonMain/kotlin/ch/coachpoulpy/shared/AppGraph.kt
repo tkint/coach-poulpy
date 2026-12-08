@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -82,7 +84,8 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
     fun history(languageCode: String) = HistoryModel(store, languageCode)
 
     /** You's Statistics: the sessions of a period, the latest weight, Poulpy's tentacles and the blocks shown. */
-    fun you(languageCode: String, memory: KeyValueStore) = YouModel(history(languageCode), store, memory)
+    fun you(languageCode: String, memory: KeyValueStore) =
+        YouModel(history(languageCode), store, memory, today(memory).state.map { it.stepsByDay }.distinctUntilChanged())
 
     /** The picture to share for a finished session of the history, the same one as straight after the session. */
     fun sessionShareCard(sessionId: String, units: UnitSystem, languageCode: String): ShareCard? =
@@ -120,7 +123,22 @@ class AppGraph(driverFactory: DriverFactory, private val sessionTime: TimeSource
      * leaving a tab mid-walk keeps the devices connected and the recording going.
      */
     fun devices(memory: KeyValueStore): DevicesModel =
-        devicesModel ?: DevicesModel(KableCentral(), memory).also { devicesModel = it }
+        devicesModel ?: DevicesModel(KableCentral(), memory).also { devices ->
+            devicesModel = devices
+            // The stride length follows the profile height.
+            store.bodyMeasurements(BodyMetric.HEIGHT)
+                .onEach { log -> devices.setHeight(log.maxByOrNull { it.day }?.value) }
+                .launchIn(CoroutineScope(SupervisorJob() + Dispatchers.Main))
+        }
+
+    /** Turns the phone's step counter into steps per hour, for Today; the apps feed it each reading. */
+    fun stepCounter(memory: KeyValueStore) = StepCounter(store, memory)
+
+    private var todayModel: TodayModel? = null
+
+    /** You's Today section, one for the app: it follows the devices and the steps counted through the day. */
+    fun today(memory: KeyValueStore): TodayModel =
+        todayModel ?: TodayModel(store, devices(memory), CoroutineScope(SupervisorJob() + Dispatchers.Main)).also { todayModel = it }
 
     /** Live once a screen has opened it, for what follows its recording outside the screens, such as Android's notification. */
     val liveIfCreated: LiveModel? get() = liveModel

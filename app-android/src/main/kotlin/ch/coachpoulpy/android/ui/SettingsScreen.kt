@@ -1,5 +1,7 @@
 package ch.coachpoulpy.android.ui
 
+import android.content.ActivityNotFoundException
+import androidx.health.connect.client.HealthConnectClient
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
@@ -36,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -57,6 +60,7 @@ import ch.coachpoulpy.shared.AppGraph
 import ch.coachpoulpy.shared.ConnectionStatus
 import ch.coachpoulpy.shared.KnownDeviceUi
 import ch.coachpoulpy.shared.Quantity
+import java.util.Locale
 
 /**
  * The You tab: You itself, and the pages it opens (Settings, Profile, Account, Weight, Height, Devices and Edit statistics).
@@ -80,6 +84,7 @@ fun SettingsScreen(
             onSettings = { onPage(SettingsPage.SETTINGS) },
             onProfile = { onPage(SettingsPage.PROFILE) },
             onEdit = { onPage(SettingsPage.EDIT_STATISTICS) },
+            onSteps = { onPage(SettingsPage.STEPS) },
             modifier = modifier,
         )
         SettingsPage.SETTINGS -> SettingsPageScreen(graph, up, onPage, modifier)
@@ -90,13 +95,15 @@ fun SettingsScreen(
         SettingsPage.ACCOUNT_EXPORT -> AccountExportPage(up, modifier)
         SettingsPage.WEIGHT -> BodyScreen(graph, BodyMetric.WEIGHT, language, up, modifier)
         SettingsPage.HEIGHT -> BodyScreen(graph, BodyMetric.HEIGHT, language, up, modifier)
-        SettingsPage.DEVICES -> DevicesPage(graph, up, onOpen, modifier)
+        SettingsPage.DEVICES -> DevicesPage(graph, up, onOpen, onDataSources = { onPage(SettingsPage.DATA_SOURCES) }, modifier)
+        SettingsPage.DATA_SOURCES, SettingsPage.STEPS_SOURCES -> LiveDataScreen(graph, up, onOpen, modifier)
         SettingsPage.EDIT_STATISTICS -> EditStatisticsScreen(graph, language, up, modifier)
+        SettingsPage.STEPS -> StepsScreen(graph, up, onSource = { onPage(SettingsPage.STEPS_SOURCES) }, modifier)
     }
 }
 
 @Composable
-internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit) {
+internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit, onDataSources: () -> Unit) {
     val context = LocalContext.current
     val model = remember(graph) { graph.devices(AppPreferences(context)) }
     val state by model.state.collectAsStateWithLifecycle()
@@ -118,17 +125,19 @@ internal fun ColumnScope.Devices(graph: AppGraph, onOpen: (DeviceRoute) -> Unit)
     state.known.forEach { device ->
         KnownRow(device, onClick = { onOpen(DeviceRoute.Device(device.key)) }, onConnect = { bluetooth.whenReady { model.connect(device.key) } })
     }
-    if (state.sources.isNotEmpty()) {
-        OutlinedSurface(onClick = { onOpen(DeviceRoute.Sources) }) {
-            Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Lucide.SlidersHorizontal, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.size(12.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.devices_sources), fontWeight = FontWeight.ExtraBold)
-                    Text(stringResource(R.string.devices_sourcesRowHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    HealthApps()
+    Spacer(Modifier.size(PoulpySpace.xs))
+    OutlinedSurface(onClick = onDataSources) {
+        Row(Modifier.padding(PoulpySpace.sm), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Icon(Lucide.SlidersHorizontal, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
             }
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.devices_dataSources), fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.devices_dataSourcesHint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -196,7 +205,7 @@ private fun DeviceAvatar(kind: DeviceKind?, on: Boolean, size: Int = 48) {
 /** The screens Settings › Devices opens over the tabs. */
 sealed interface DeviceRoute {
     data object Add : DeviceRoute
-    data object Sources : DeviceRoute
+    data class LiveDataDetails(val quantity: Quantity) : DeviceRoute
     data class Device(val key: String) : DeviceRoute
 }
 
@@ -256,12 +265,13 @@ fun DeviceAddScreen(graph: AppGraph, onBack: () -> Unit) {
     }
 }
 
-/** One added device: what it measures and which of those numbers Live uses, plus connect, auto-connect and forget. */
+/** One added device: what it sends and how steady its signal is, plus connect, auto-connect and forget. */
 @Composable
-fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit, onSources: () -> Unit) {
+fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val model = remember(graph) { graph.devices(AppPreferences(context)) }
     val state by model.state.collectAsStateWithLifecycle()
+    val units by graph.settings(AppPreferences(context)).state.collectAsStateWithLifecycle()
     val bluetooth = rememberBluetoothGate()
     val device = state.known.firstOrNull { it.key == key }
     var confirmForget by remember { mutableStateOf(false) }
@@ -269,43 +279,60 @@ fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit, onSources: ()
         LaunchedEffect(Unit) { onBack() }
         return
     }
+    val connected = device.status == ConnectionStatus.CONNECTED
 
     PageScaffold(device.name, onBack) {
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(PoulpyRadius.lg), color = MaterialTheme.colorScheme.primaryContainer) {
-            Row(Modifier.padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                DeviceAvatar(device.kind, device.status == ConnectionStatus.CONNECTED, size = 56)
-                Spacer(Modifier.size(14.dp))
-                Column {
-                    Text(stringResource(device.kind.label), style = MaterialTheme.typography.titleMedium)
-                    StatusLine(device)
-                    device.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-                }
-            }
+        Text(
+            listOfNotNull(
+                stringResource(device.status.label),
+                device.batteryPercent?.let { stringResource(R.string.devices_battery, it) },
+            ).joinToString(" · "),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        device.error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        device.notSharing.firstOrNull()?.let { silent ->
+            NotSharingCard(silent, onCheckAgain = {
+                model.disconnect(device.key)
+                bluetooth.whenReady { model.connect(device.key) }
+            })
         }
-        SectionLabel(R.string.devices_measures)
+        SectionLabel(R.string.devices_sends)
         OutlinedSurface {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
                 device.provides.forEach { quantity ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(stringResource(quantity.label), fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        if (device.status == ConnectionStatus.CONNECTED) {
-                            val used = quantity in device.usedFor
-                            val instead = state.known.firstOrNull { it.key != device.key && quantity in it.usedFor }
-                            Pill(
-                                when {
-                                    used -> stringResource(R.string.devices_used)
-                                    instead != null -> stringResource(R.string.devices_usedInstead, instead.name)
-                                    else -> null
-                                },
-                                highlighted = used,
-                            )
-                        }
+                    val row = state.liveData.firstOrNull { it.quantity == quantity }?.rows?.firstOrNull { it.key == device.key }
+                    val rate = device.signal?.updatesPerSecond
+                    val detail = when {
+                        !connected -> null
+                        quantity in device.notSharing -> row?.ageSeconds?.let { stringResource(R.string.devices_sendsLast, age(it)) } ?: stringResource(R.string.devices_sendsNothing)
+                        rate == null -> stringResource(R.string.devices_sendsNothing)
+                        rate >= 0.8 -> stringResource(R.string.devices_sendsOnceASecond)
+                        else -> stringResource(R.string.devices_sendsEvery, (1 / rate).toInt().coerceAtLeast(1))
                     }
+                    MeasureRow(
+                        stringResource(quantity.label),
+                        detail,
+                        row?.value?.takeIf { quantity !in device.notSharing }?.let { formatValue(quantity, it, units.units, withUnit = true) } ?: "—",
+                    )
+                }
+                device.batteryPercent?.let {
+                    MeasureRow(stringResource(R.string.devices_battery2), stringResource(R.string.devices_batteryHint), "$it%")
                 }
             }
         }
-        if (state.sources.isNotEmpty()) {
-            TextButton(onClick = onSources) { Text(stringResource(R.string.devices_changeSources)) }
+        val signal = device.signal
+        if (connected && signal != null && device.notSharing.isEmpty()) {
+            SectionLabel(R.string.devices_signal)
+            OutlinedSurface {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    MeasureRow(
+                        stringResource(R.string.devices_updateRate), null,
+                        stringResource(R.string.devices_updateRateValue, String.format(Locale.getDefault(), "%.1f", signal.updatesPerSecond)),
+                    )
+                    MeasureRow(stringResource(R.string.devices_gaps), stringResource(R.string.devices_gapsHint), signal.gaps.toString())
+                }
+            }
         }
         SectionLabel(R.string.settings_devices)
         OutlinedSurface {
@@ -349,32 +376,46 @@ fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit, onSources: ()
     }
 }
 
-/** For each number two added devices measure: automatic, or one of them. */
 @Composable
-fun DataSourcesScreen(graph: AppGraph, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val model = remember(graph) { graph.devices(AppPreferences(context)) }
-    val state by model.state.collectAsStateWithLifecycle()
-
-    PageScaffold(stringResource(R.string.devices_sources), onBack) {
-        Text(stringResource(R.string.devices_sourcesHint), style = MaterialTheme.typography.bodyMedium)
-        val automatic = stringResource(R.string.devices_sourceAutomatic)
-        var picking by remember { mutableStateOf<Quantity?>(null) }
-        state.sources.forEach { source ->
-            SelectField(stringResource(source.quantity.label), source.options.firstOrNull { it.key == source.choiceKey }?.name ?: automatic) { picking = source.quantity }
+private fun MeasureRow(title: String, hint: String?, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.Bold)
+            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        state.sources.firstOrNull { it.quantity == picking }?.let { source ->
-            OptionSheet(
-                title = stringResource(source.quantity.label),
-                why = null,
-                options = listOf<Pair<String?, String>>(null to automatic) + source.options.map { it.key to it.name },
-                selected = source.choiceKey,
-                note = null,
-                onSave = { model.setSource(source.quantity, it) },
-                onDismiss = { picking = null },
-            )
+        Text(value, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+/** The device is connected but one of its numbers never comes: what to turn on, in crimson with an icon, never ember. */
+@Composable
+private fun NotSharingCard(quantity: Quantity, onCheckAgain: () -> Unit) {
+    val context = LocalContext.current
+    val heart = quantity == Quantity.HEART_RATE
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(PoulpyRadius.md), color = MaterialTheme.colorScheme.errorContainer) {
+        Row(Modifier.padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Icon(Lucide.CircleExclamationPoint, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(R.string.devices_notSharingTitle, stringResource(quantity.label).lowercase(Locale.getDefault())),
+                    fontWeight = FontWeight.ExtraBold,
+                )
+                Text(stringResource(if (heart) R.string.devices_notSharingHeart else R.string.devices_notSharingOther), style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (heart) {
+                        PoulpyButton(onClick = { openGoogleHealth(context) }, kind = PoulpyButtonKind.Secondary) { Text(stringResource(R.string.devices_openGoogleHealth)) }
+                    }
+                    PoulpyButton(onClick = onCheckAgain, kind = PoulpyButtonKind.Secondary) { Text(stringResource(R.string.devices_checkAgain)) }
+                }
+            }
         }
     }
+}
+
+// CLEANUP: #585 the Google Health package name is a guess from the Fitbit app; confirm it on a phone with the Fitbit Air (device test).
+private fun openGoogleHealth(context: android.content.Context) {
+    val intent = listOf("com.google.android.apps.healthdata", "com.fitbit.FitbitMobile").firstNotNullOfOrNull { context.packageManager.getLaunchIntentForPackage(it) }
+    if (intent != null) context.startActivity(intent)
 }
 
 @Composable
@@ -385,17 +426,6 @@ private fun BluetoothProblems(bluetooth: BluetoothGate, onAllow: (() -> Unit)? =
     if (bluetooth.permissionDenied) {
         Text(stringResource(R.string.devices_permissionNeeded), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold)
         onAllow?.let { PoulpyButton(onClick = it) { Text(stringResource(R.string.devices_allowBluetooth)) } }
-    }
-}
-
-@Composable
-private fun Pill(text: String?, highlighted: Boolean) {
-    text ?: return
-    Surface(
-        shape = RoundedCornerShape(PoulpyRadius.pill),
-        color = if (highlighted) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-    ) {
-        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
     }
 }
 
@@ -430,17 +460,6 @@ private val ConnectionStatus.label: Int
         ConnectionStatus.IDLE -> R.string.devices_statusIdle
     }
 
-private val Quantity.label: Int
-    get() = when (this) {
-        Quantity.SPEED -> R.string.quantity_speed
-        Quantity.HEART_RATE -> R.string.quantity_heartRate
-        Quantity.CADENCE -> R.string.quantity_cadence
-        Quantity.INCLINE -> R.string.quantity_incline
-        Quantity.ENERGY -> R.string.quantity_energy
-        Quantity.POWER -> R.string.quantity_power
-        Quantity.STEPS -> R.string.quantity_steps
-    }
-
 internal val DeviceKind?.label: Int
     get() = when (this) {
         DeviceKind.TREADMILL -> R.string.kind_treadmill
@@ -456,3 +475,26 @@ private val DeviceKind?.icon: ImageVector
         DeviceKind.HEART_RATE -> Lucide.HeartPulse
         null -> Lucide.Bluetooth
     }
+
+/** Health apps: Health Connect once it is connected from You's Today; the row opens its settings. */
+@Composable
+private fun ColumnScope.HealthApps() {
+    val context = LocalContext.current
+    val connected by produceState(false) { value = runCatching { HealthConnect.connected(context) }.getOrDefault(false) }
+    if (!connected) return
+    SectionLabel(R.string.you_healthApps)
+    OutlinedSurface(onClick = {
+        try { context.startActivity(HealthConnectClient.getHealthConnectManageDataIntent(context)) } catch (_: ActivityNotFoundException) { }
+    }) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Lucide.HeartHandshake, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.you_healthConnect), fontWeight = FontWeight.ExtraBold)
+                Text(stringResource(R.string.you_healthConnected), style = MaterialTheme.typography.bodySmall, color = PoulpyTheme.extraColors.success, fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.you_healthReads), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Lucide.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

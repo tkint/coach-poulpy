@@ -3,7 +3,9 @@ import Shared
 
 /// The screens Settings › Devices opens.
 enum DeviceRoute: Hashable {
-    case add, sources
+    case add
+    /// One reading's details: its sources compared, and for steps the stride length.
+    case liveData(Quantity)
     case device(String)
 }
 
@@ -15,6 +17,7 @@ struct SettingsView: View {
     let onAccount: (String) -> Void
     @StateObject private var you: Observed<YouModel, YouState>
     @StateObject private var devices: Observed<DevicesModel, DevicesUiState>
+    @StateObject private var today: Observed<TodayModel, TodayState>
     @StateObject private var profile: Observed<ProfileModel, ProfileUi>
     @StateObject private var weight: Observed<BodyModel, BodyUi>
     @StateObject private var height: Observed<BodyModel, BodyUi>
@@ -33,6 +36,7 @@ struct SettingsView: View {
         self.onAccount = onAccount
         _you = StateObject(wrappedValue: graph.observedYou())
         _devices = StateObject(wrappedValue: graph.observedDevices())
+        _today = StateObject(wrappedValue: graph.observedToday())
         _profile = StateObject(wrappedValue: graph.observedProfile())
         _weight = StateObject(wrappedValue: graph.observedBody(.weight))
         _height = StateObject(wrappedValue: graph.observedBody(.height))
@@ -41,7 +45,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            YouView(you: you, account: account, profile: profile)
+            YouView(you: you, account: account, profile: profile, today: today)
                 .navigationDestination(for: SettingsPage.self) { page in
                     Group {
                         switch page {
@@ -63,6 +67,8 @@ struct SettingsView: View {
                                         .accessibilityLabel(Text("devices.add"))
                                     }
                                 }
+                        case .dataSources, .stepsSources: DataSourcesView(devices: devices)
+                        case .steps: StepsView(today: today)
                         }
                     }
                     // These pages take the whole screen, as drawn.
@@ -72,7 +78,7 @@ struct SettingsView: View {
                     Group {
                         switch route {
                         case .add: DeviceAddView(devices: devices)
-                        case .sources: DataSourcesView(devices: devices)
+                        case .liveData(let quantity): LiveDataDetailsView(devices: devices, quantity: quantity)
                         case .device(let key): DeviceView(devices: devices, key: key)
                         }
                     }
@@ -241,17 +247,34 @@ private struct DevicesList: View {
                         }
                     }
                 }
-                if !state.sources.isEmpty {
-                    Section {
-                        NavigationLink(value: DeviceRoute.sources) {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("devices.sources").font(.poulpy(.headline))
-                                    Text("devices.sourcesRowHint").font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant)
-                                }
-                            } icon: {
-                                LucideIcon(.slidersHorizontal).foregroundStyle(PoulpyColor.primary)
+            }
+            if AppleHealth.connected {
+                Section("you.healthApps") {
+                    Button {
+                        if let url = URL(string: "x-apple-health://") { UIApplication.shared.open(url) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            LucideIcon(.heartHandshake).foregroundStyle(PoulpyColor.primary).accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("you.appleHealth").font(.poulpy(.headline)).foregroundStyle(PoulpyColor.onSurface)
+                                Text("you.healthConnected").font(.poulpy(.footnote).weight(.bold)).foregroundStyle(PoulpyColor.success)
+                                Text("you.healthReads").font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant)
                             }
+                        }
+                    }
+                }
+            }
+            Section {
+                NavigationLink(value: SettingsPage.dataSources) {
+                    HStack(spacing: 12) {
+                        LucideIcon(.slidersHorizontal)
+                            .foregroundStyle(PoulpyColor.onPrimaryContainer)
+                            .frame(width: 44, height: 44)
+                            .background(PoulpyColor.primaryContainer, in: Circle())
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("devices.dataSources").font(.poulpy(.headline))
+                            Text("devices.dataSourcesHint").font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant)
                         }
                     }
                 }
@@ -400,47 +423,53 @@ private struct DeviceAddView: View {
     }
 }
 
-/// One added device: what it measures and which of those numbers Live uses, plus connect, auto-connect and forget.
+/// One added device: what it sends and how steady its signal is, plus connect, auto-connect and forget.
 private struct DeviceView: View {
     @ObservedObject var devices: Observed<DevicesModel, DevicesUiState>
     let key: String
     @StateObject private var bluetooth = BluetoothGate()
     @State private var confirmForget = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.unitSystem) private var units
 
     var body: some View {
         let state = devices.value
         let model = devices.model
         if let device = state.known.first(where: { $0.key == key }) {
+            let connected = device.status == .connected
             List {
                 Section {
-                    HStack(spacing: 14) {
-                        DeviceAvatar(kind: device.kind, on: device.status == .connected, size: 56)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(kindLabel(device.kind)).font(.poulpy(.headline))
-                            StatusLine(device: device)
-                            if let error = device.error {
-                                Text(error).font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.error)
-                            }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text([statusLabel(device.status), device.batteryPercent.map { L("devices.battery %lld", Int64($0.intValue)) }].compactMap { $0 }.joined(separator: " · "))
+                            .font(.poulpy(.subheadline))
+                            .foregroundStyle(PoulpyColor.onSurfaceVariant)
+                        if let error = device.error {
+                            Text(error).font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.error)
                         }
                     }
-                    .padding(.vertical, 6)
-                    .listRowBackground(PoulpyColor.primaryContainer)
+                    .listRowBackground(Color.clear)
+                    if let silent = device.notSharing.first {
+                        NotSharingCard(quantity: silent) {
+                            model.disconnect(key: device.key)
+                            bluetooth.whenReady { model.connect(key: device.key) }
+                        }
+                    }
                 }
-                Section("devices.measures") {
+                Section("devices.sends") {
                     ForEach(device.provides, id: \.self) { quantity in
-                        HStack {
-                            Text(quantityLabel(quantity)).font(.poulpy(.headline))
-                            Spacer()
-                            if device.status == .connected {
-                                usedPill(device, quantity, known: state.known)
-                            }
-                        }
+                        let row = state.liveData.first(where: { $0.quantity == quantity })?.rows.first(where: { $0.key == device.key })
+                        let silent = device.notSharing.contains(quantity)
+                        let value = silent ? nil : row?.value.map { formatValue(quantity, $0.doubleValue, units) }
+                        MeasureRow(title: quantityLabel(quantity), hint: connected ? sendsLine(device, row: row, silent: silent) : nil, value: value ?? "—")
                     }
-                    if !state.sources.isEmpty {
-                        NavigationLink(value: DeviceRoute.sources) {
-                            Text("devices.changeSources").foregroundStyle(PoulpyColor.primary)
-                        }
+                    if let battery = device.batteryPercent {
+                        MeasureRow(title: L("devices.battery2"), hint: L("devices.batteryHint"), value: "\(battery.intValue)%")
+                    }
+                }
+                if connected, let signal = device.signal, device.notSharing.isEmpty {
+                    Section("devices.signal") {
+                        MeasureRow(title: L("devices.updateRate"), hint: nil, value: L("devices.updateRateValue %@", signal.updatesPerSecond.formatted(.number.precision(.fractionLength(1)))))
+                        MeasureRow(title: L("devices.gaps"), hint: L("devices.gapsHint"), value: "\(signal.gaps)")
                     }
                 }
                 Section("settings.devices") {
@@ -479,59 +508,387 @@ private struct DeviceView: View {
         }
     }
 
-    @ViewBuilder
-    private func usedPill(_ device: KnownDeviceUi, _ quantity: Quantity, known: [KnownDeviceUi]) -> some View {
-        let used = device.usedFor.contains(quantity)
-        let instead = known.first { $0.key != device.key && $0.usedFor.contains(quantity) }
-        if used || instead != nil {
-            Text(used ? L("devices.used") : L("devices.usedInstead %@", instead?.name ?? ""))
-                .font(.custom(PoulpyFontFace.nunitoExtraBold, size: 13, relativeTo: .footnote))
-                .foregroundStyle(used ? PoulpyColor.onPrimaryContainer : PoulpyColor.onSurfaceVariant)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(used ? PoulpyColor.primaryContainer : PoulpyColor.surfaceVariant, in: Capsule())
-        }
+    /// How often the number comes: about once a second, every few seconds, or when it last came if it stopped.
+    private func sendsLine(_ device: KnownDeviceUi, row: SourceRowUi?, silent: Bool) -> String {
+        if silent { return row?.ageSeconds.map { L("devices.sendsLast %@", age($0.doubleValue)) } ?? L("devices.sendsNothing") }
+        guard let rate = device.signal?.updatesPerSecond else { return L("devices.sendsNothing") }
+        if rate >= 0.8 { return L("devices.sendsOnceASecond") }
+        return L("devices.sendsEvery %@", "\(max(Int(1 / rate), 1))")
     }
 }
 
-/// For each number two added devices measure: automatic, or one of them.
+private struct MeasureRow: View {
+    let title: String
+    let hint: String?
+    let value: String
+
+    var body: some View {
+        HStack {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.poulpy(.headline))
+                if let hint { Text(hint).font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant) }
+            }
+            Spacer()
+            Text(value).font(.poulpy(.headline).weight(.heavy)).monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The device is connected but one of its numbers never comes: what to turn on, in crimson with an icon, never ember.
+private struct NotSharingCard: View {
+    let quantity: Quantity
+    let onCheckAgain: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            LucideIcon(.circleExclamationPoint).foregroundStyle(PoulpyColor.error).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(L("devices.notSharingTitle %@", quantityLabel(quantity).lowercased())).font(.poulpy(.headline).weight(.heavy))
+                Text(LocalizedStringKey(quantity == Quantity.heartRate ? "devices.notSharingHeart" : "devices.notSharingOther")).font(.poulpy(.subheadline))
+                Button(LocalizedStringKey("devices.checkAgain"), action: onCheckAgain)
+                    .buttonStyle(PoulpyButtonStyle(.secondary, size: .sm))
+            }
+        }
+        .padding(.vertical, 6)
+        .listRowBackground(PoulpyColor.error.opacity(0.12))
+    }
+}
+
+/// Settings › Devices › Data sources: one card per reading, every device that sends it, one source picked.
 private struct DataSourcesView: View {
     @ObservedObject var devices: Observed<DevicesModel, DevicesUiState>
-    @State private var picking: SourceSheet?
+    @Environment(\.unitSystem) private var units
 
     var body: some View {
         let state = devices.value
-        let model = devices.model
+        let stride = devices.model.stride.meters?.doubleValue
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                Text("devices.sourcesHint").font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
-                ForEach(state.sources, id: \.quantity) { source in
-                    SelectField(label: LocalizedStringKey(quantityLabel(source.quantity)), value: source.options.first(where: { $0.key == source.choiceKey })?.name ?? L("devices.sourceAutomatic")) {
-                        picking = SourceSheet(quantity: source.quantity)
+                ForEach(state.liveData, id: \.quantity) { card in
+                    SourceCardView(title: cardTitle(card.quantity), link: card.hasDetails ? DeviceRoute.liveData(card.quantity) : nil) {
+                        ForEach(card.rows, id: \.self) { row in
+                            SourceRowView(quantity: card.quantity, row: row, stride: stride, units: units) {
+                                devices.model.setSource(quantity: card.quantity, key: row.key)
+                            }
+                        }
                     }
+                }
+                if state.liveData.isEmpty {
+                    Text("devices.liveDataNone").font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
                 }
             }
             .padding(.horizontal, PoulpySpace.lg)
-            .padding(.vertical, 16)
+            .padding(.vertical, PoulpySpace.md)
         }
         .background(PoulpyColor.background)
-        .navigationTitle("devices.sources")
+        .navigationTitle("devices.dataSources")
         .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $picking) { item in
-            if let source = state.sources.first(where: { $0.quantity == item.quantity }) {
-                OptionSheet(
-                    title: LocalizedStringKey(quantityLabel(item.quantity)), why: nil, note: nil, selected: source.choiceKey,
-                    options: [(String?.none, L("devices.sourceAutomatic"))] + source.options.map { (String?.some($0.key), $0.name) },
-                    onSave: { model.setSource(quantity: item.quantity, key: $0) }
-                )
+    }
+}
+
+/// One number's details: pick the source, compare the devices over the last minute, and for steps the stride length.
+private struct LiveDataDetailsView: View {
+    @ObservedObject var devices: Observed<DevicesModel, DevicesUiState>
+    let quantity: Quantity
+    @State private var calibrating = false
+    @State private var distance = ""
+    @State private var count = ""
+    @State private var invalid = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.unitSystem) private var units
+
+    var body: some View {
+        // The state changes with every reading, so the details follow it.
+        let _ = devices.value
+        let model = devices.model
+        let steps = quantity == Quantity.steps
+        if let details = model.details(quantity: quantity) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(LocalizedStringKey(steps ? "devices.stepsSub" : "devices.detailsSub")).font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                    SourceCardView(title: L("devices.sourceCard"), link: nil) {
+                        ForEach(details.card.rows, id: \.self) { row in
+                            SourceRowView(quantity: quantity, row: row, stride: details.strideMeters?.doubleValue, units: units) {
+                                model.setSource(quantity: quantity, key: row.key)
+                            }
+                        }
+                    }
+                    SourceCardView(title: L(steps ? "devices.sinceStart" : "devices.last60"), link: nil) {
+                        CompareChart(details: details, units: units)
+                        if let gap = details.gap {
+                            HStack {
+                                Text("devices.biggestGap").font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                                Spacer()
+                                let difference = formatValue(quantity, gap.difference, units)
+                                Text(steps ? L("devices.gapSteps %@ %@", difference, gap.percent.formatted(.number.precision(.fractionLength(1)))) : difference)
+                                    .font(.poulpy(.headline).weight(.heavy))
+                            }
+                            .padding(.top, 4)
+                        }
+                    }
+                    if steps {
+                        Text("devices.estimateLabel").textCase(.uppercase).font(PoulpyFont.label).kerning(1).foregroundStyle(PoulpyColor.onSurfaceVariant).padding(.horizontal, 4)
+                        Button { calibrating = true } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("devices.strideTitle").font(.poulpy(.headline).weight(.heavy))
+                                    Text(LocalizedStringKey(details.strideCalibrated ? "devices.strideCalibrated" : "devices.strideFromHeight")).font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                                }
+                                Spacer()
+                                Text(details.strideMeters.map { strideText($0.doubleValue) } ?? "—").font(.poulpy(.headline).weight(.heavy))
+                                LucideIcon(.chevronRight, size: 20).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                            }
+                            .foregroundStyle(PoulpyColor.onSurface)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 12)
+                            .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.md))
+                            .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.md).stroke(PoulpyColor.outline))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, PoulpySpace.lg)
+                .padding(.vertical, PoulpySpace.md)
             }
+            .background(PoulpyColor.background)
+            .navigationTitle(cardTitle(quantity))
+            .navigationBarTitleDisplayMode(.inline)
+            .alert(L("devices.strideCalibrate"), isPresented: $calibrating) {
+                TextField(L("devices.strideDistance"), text: $distance).keyboardType(.decimalPad)
+                TextField(L("devices.strideSteps"), text: $count).keyboardType(.numberPad)
+                Button(LocalizedStringKey("devices.strideSave")) {
+                    let meters = Double(distance.replacingOccurrences(of: ",", with: "."))
+                    let counted = Int32(count)
+                    invalid = !(meters != nil && counted != nil && model.calibrateStride(steps: counted!, distanceMeters: meters!))
+                }
+                if details.strideCalibrated {
+                    Button(LocalizedStringKey("devices.strideReset")) { model.resetStride() }
+                }
+                Button(LocalizedStringKey("action.cancel"), role: .cancel) {}
+            } message: {
+                Text("devices.strideCalibrateBody")
+            }
+            .alert(L("devices.strideInvalid"), isPresented: $invalid) {
+                Button(LocalizedStringKey("action.done")) { calibrating = true }
+            }
+        } else {
+            Color.clear.onAppear { dismiss() }
         }
     }
 }
 
-private struct SourceSheet: Identifiable {
+/// A card of Data sources: its title, which opens the details when it has several sources, then its rows.
+private struct SourceCardView<Content: View>: View {
+    let title: String
+    let link: DeviceRoute?
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: PoulpySpace.xs) {
+            if let link {
+                NavigationLink(value: link) { header(chevron: true) }.buttonStyle(.plain)
+            } else {
+                header(chevron: false)
+            }
+            content()
+        }
+        .padding(PoulpySpace.md)
+        .background(PoulpyColor.surface, in: RoundedRectangle(cornerRadius: PoulpyRadius.md))
+        .overlay(RoundedRectangle(cornerRadius: PoulpyRadius.md).stroke(PoulpyColor.outline))
+    }
+
+    private func header(chevron: Bool) -> some View {
+        HStack {
+            Text(title).font(.custom(PoulpyFontFace.nunitoExtraBold, size: 16, relativeTo: .headline))
+            Spacer()
+            if chevron { LucideIcon(.chevronRight, size: 20).foregroundStyle(PoulpyColor.onSurfaceVariant) }
+        }
+        .foregroundStyle(PoulpyColor.onSurface)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+}
+
+private struct SourceRowView: View {
     let quantity: Quantity
-    var id: String { quantityLabel(quantity) }
+    let row: SourceRowUi
+    let stride: Double?
+    let units: UnitSystem
+    let onPick: () -> Void
+
+    var body: some View {
+        Button(action: onPick) {
+            HStack(spacing: PoulpySpace.md) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(rowTitle(row)).font(.custom(PoulpyFontFace.nunitoBold, size: 15, relativeTo: .subheadline))
+                    if let detail = rowDetail(row, stride: stride) {
+                        Text(detail).font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text(row.value.map { (row.origin == Origin.calculated ? "≈ " : "") + formatValue(quantity, $0.doubleValue, units) } ?? "—")
+                    .font(.custom(PoulpyFontFace.nunitoExtraBold, size: 16, relativeTo: .headline))
+                    .monospacedDigit()
+                if row.selected { LucideIcon(.check, size: 20).foregroundStyle(PoulpyColor.primary) }
+            }
+            .foregroundStyle(PoulpyColor.onSurface)
+            .padding(.horizontal, PoulpySpace.md)
+            .padding(.vertical, PoulpySpace.sm)
+            .frame(minHeight: 52)
+            .background(row.selected ? PoulpyColor.primaryContainer.opacity(0.4) : Color.clear, in: RoundedRectangle(cornerRadius: PoulpyRadius.sm))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(row.selected ? [.isButton, .isSelected] : .isButton)
+    }
+}
+
+private func rowTitle(_ row: SourceRowUi) -> String {
+    switch row.kind {
+    case .automatic: return L("devices.sourceAutomatic")
+    case .phonePedometer: return L("devices.pedometerSource")
+    case .cadenceEstimate: return L("devices.estimateSource")
+    case .healthApp: return L("you.appleHealth")
+    default: return row.name
+    }
+}
+
+private func rowDetail(_ row: SourceRowUi, stride: Double?) -> String? {
+    switch row.kind {
+    case .automatic:
+        if row.via == RowKind.device { return row.name }
+        if row.via == RowKind.phonePedometer { return L("devices.pedometerSource") }
+        if row.via == RowKind.cadenceEstimate { return L("devices.estimateSource") }
+        if row.via == RowKind.healthApp { return L("you.appleHealth") }
+        return nil
+    case .phonePedometer: return L("devices.pedometerDetail")
+    case .cadenceEstimate: return L("devices.estimateDetail %@", stride.map(strideText) ?? "—")
+    case .healthApp: return L("devices.healthDetail")
+    default: return row.ageSeconds.map { L("devices.ageMeasured %@", age($0.doubleValue)) } ?? L("devices.waitingMeasured")
+    }
+}
+
+/// Every source of the number on one chart, the chosen one on top in the primary colour, the others dashed after the
+/// second; steps since the start of the session, the others over the last minute.
+private struct CompareChart: View {
+    let details: LiveDataDetailsUi
+    let units: UnitSystem
+
+    var body: some View {
+        let quantity = details.card.quantity
+        let points = details.series.flatMap { $0.points }
+        if !points.isEmpty {
+            let (low, high) = scale(points.map { display(quantity, $0.value, units) })
+            let times = points.map { $0.atMillis }
+            let end = times.max() ?? 0
+            let start = quantity == Quantity.steps ? (times.min() ?? 0) : end - Int64(LiveDataDetailsUi.Companion.shared.WINDOW_SECONDS) * 1000
+            let span = Double(max(end - start, 1))
+            let others = details.series.filter { !$0.chosen }
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top, spacing: 6) {
+                    VStack(alignment: .trailing) {
+                        Text(axis(high))
+                        Spacer(minLength: 0)
+                        Text(axis((high + low) / 2))
+                        Spacer(minLength: 0)
+                        Text(axis(low))
+                    }
+                    .font(.poulpy(.caption2))
+                    .foregroundStyle(PoulpyColor.onSurfaceVariant)
+                    .frame(height: 130)
+                    GeometryReader { geometry in
+                        let size = geometry.size
+                        ZStack {
+                            ForEach([0.1, 0.5, 0.9] as [CGFloat], id: \.self) { fraction in
+                                Path { path in
+                                    path.move(to: CGPoint(x: 0, y: size.height * fraction))
+                                    path.addLine(to: CGPoint(x: size.width, y: size.height * fraction))
+                                }
+                                .stroke(PoulpyColor.outline, lineWidth: 1)
+                            }
+                            ForEach(details.series.sorted { !$0.chosen && $1.chosen }, id: \.key) { series in
+                                let dashed = !series.chosen && (others.firstIndex(of: series) ?? 0) >= 1
+                                Path { path in
+                                    for (index, point) in series.points.enumerated() {
+                                        let x = min(max(Double(point.atMillis - start) / span, 0), 1) * size.width
+                                        let y = (1 - (display(quantity, point.value, units) - low) / (high - low)) * size.height
+                                        if index == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+                                    }
+                                }
+                                .stroke(
+                                    series.chosen ? PoulpyColor.primary : PoulpyColor.onSurfaceVariant,
+                                    style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: dashed ? [2, 6] : [])
+                                )
+                            }
+                        }
+                    }
+                    .frame(height: 130)
+                }
+                HStack(spacing: 14) {
+                    ForEach(details.series, id: \.key) { series in
+                        HStack(spacing: 6) {
+                            Circle().fill(series.chosen ? PoulpyColor.primary : PoulpyColor.onSurfaceVariant).frame(width: 10, height: 10)
+                            Text(seriesLabel(series)).font(.poulpy(.footnote))
+                        }
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+
+    /// The lowest and highest values with a tenth of room around them, never a flat range.
+    private func scale(_ values: [Double]) -> (Double, Double) {
+        var low = values.min() ?? 0
+        var high = values.max() ?? 1
+        if high - low < 1e-6 {
+            low -= 1
+            high += 1
+        }
+        let pad = (high - low) * 0.1
+        return (low - pad, high + pad)
+    }
+
+    private func seriesLabel(_ series: SourceSeriesUi) -> String {
+        if series.key == DevicesModel.Companion.shared.PEDOMETER { return L("devices.pedometerSource") }
+        if series.key == DevicesModel.Companion.shared.ESTIMATE { return L("devices.estimateSource") }
+        if series.key == DevicesModel.Companion.shared.HEALTH_APP { return L("you.appleHealth") }
+        return series.name
+    }
+}
+
+private func cardTitle(_ quantity: Quantity) -> String {
+    quantity == Quantity.speed ? L("devices.cardSpeed") : quantityLabel(quantity)
+}
+
+/// A value in the person's units, for the chart's scale.
+private func display(_ quantity: Quantity, _ value: Double, _ units: UnitSystem) -> Double {
+    quantity == Quantity.speed ? Units.shared.speed(kmh: value, system: units).value : value
+}
+
+private func formatValue(_ quantity: Quantity, _ value: Double, _ units: UnitSystem) -> String {
+    func decimal(_ v: Double, _ digits: Int) -> String { v.formatted(.number.precision(.fractionLength(digits))) }
+    switch quantity {
+    case .speed:
+        let speed = Units.shared.speed(kmh: value, system: units)
+        return "\(decimal(speed.value, Int(speed.decimals))) \(speed.unit)"
+    case .heartRate: return decimal(value, 0) + " bpm"
+    case .cadence: return decimal(value, 0) + " spm"
+    case .incline: return decimal(value, 1) + " %"
+    case .energy: return decimal(value, 0) + " kcal"
+    case .power: return decimal(value, 0) + " W"
+    default: return Int64(value).formatted(.number)
+    }
+}
+
+private func axis(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(value >= 100 ? 0 : 1))) }
+
+private func strideText(_ meters: Double) -> String { meters.formatted(.number.precision(.fractionLength(2))) + " m" }
+
+/// "0.4 s" under a minute, else "2 min".
+private func age(_ seconds: Double) -> String {
+    seconds < 60 ? seconds.formatted(.number.precision(.fractionLength(1))) + " s" : "\(Int(seconds / 60)) min"
 }
 
 private func statusLabel(_ status: ConnectionStatus) -> String {

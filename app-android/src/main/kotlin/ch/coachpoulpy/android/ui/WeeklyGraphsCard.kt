@@ -64,7 +64,8 @@ internal fun WeeklyGraphCard(block: StatBlock, bars: PeriodBars, showEmpty: Bool
     val colors = MaterialTheme.colorScheme
     val dark = isSystemInDarkTheme()
     val units = LocalUnitSystem.current
-    if (bars.bars.all { it.sessions == 0 }) {
+    // The steps chart also has the steps counted outside sessions.
+    if (bars.bars.all { it.sessions == 0 && (block != StatBlock.STEPS_GRAPH || it.steps == 0L) }) {
         if (showEmpty) WeeklyGraphsEmpty(modifier)
         return
     }
@@ -290,7 +291,7 @@ private fun stepsTitle(unit: BarUnit): Int = when (unit) {
 }
 
 /** A step count short enough for the scale: "800", "6k", "1.5k", "2M". */
-private fun compactCount(value: Double): String {
+internal fun compactCount(value: Double): String {
     val (scaled, suffix) = when {
         value >= 1_000_000 -> value / 1_000_000 to "M"
         value >= 1_000 -> value / 1_000 to "k"

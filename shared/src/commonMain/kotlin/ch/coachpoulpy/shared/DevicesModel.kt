@@ -45,15 +45,14 @@ interface KeyValueStore {
 data class KnownDeviceUi(
     val key: String,
     val name: String,
-    val kind: DeviceKind,
+    /** Null: the device lists no service the app knows, so it is shown as unknown (and tried as a treadmill when connecting). */
+    val kind: DeviceKind?,
     val status: ConnectionStatus,
     val batteryPercent: Int?,
     /** Connects on its own when the app opens and the device is nearby. */
     val autoConnect: Boolean,
     /** What it measures, as far as the app knows: its kind's usual numbers and any it has sent. */
     val provides: List<Quantity>,
-    /** Of [provides], what the live screen takes from this device right now. */
-    val usedFor: List<Quantity>,
     /** Why connecting failed, in English: shown as a detail under a localized title. */
     val error: String?,
     /** Connected, and expected to send these, but silent for a while: "not sharing". */
@@ -65,24 +64,19 @@ data class KnownDeviceUi(
 /** A device the scan found that is not added yet. [kind] null: it lists no known service, so it is tried as a treadmill. */
 data class FoundDeviceUi(val key: String, val name: String, val kind: DeviceKind?, val rssi: Int)
 
-data class SourceOption(val key: String, val name: String)
-
-/** The device used for one [quantity]: [choiceKey] null is automatic. */
-data class SourceUi(val quantity: Quantity, val choiceKey: String?, val options: List<SourceOption>)
-
 data class DevicesUiState(
     val known: List<KnownDeviceUi> = emptyList(),
     val scanning: Boolean = false,
     val found: List<FoundDeviceUi> = emptyList(),
     val error: String? = null,
-    /** Only quantities that more than one added device measures: the others have nothing to choose. */
-    val sources: List<SourceUi> = emptyList(),
     val connectedCount: Int = 0,
     /**
      * Just launched, with added devices that connect on their own, before [DevicesModel.connectAutomatically]
      * ran: they are about to connect, so Live waits for them rather than flashing its empty state.
      */
     val startingUp: Boolean = false,
+    /** Settings › Live data: one card per number a connected device (or the phone) sends. */
+    val liveData: List<LiveDataCardUi> = emptyList(),
 )
 
 /** The merged reading of every connected device, with the name of the device each number came from. */
@@ -99,7 +93,7 @@ class DevicesModel(
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main),
     private val clock: Clock = Clock.System,
 ) {
-    private data class Known(val key: String, val name: String, val kind: DeviceKind, val autoConnect: Boolean)
+    private data class Known(val key: String, val name: String, val kind: DeviceKind?, val autoConnect: Boolean)
 
     /** A connected (or connecting) device and what it last sent. */
     private inner class Link(val known: Known) {
@@ -141,6 +135,74 @@ class DevicesModel(
 
     /** What each device reported, for the comparison charts and the biggest gap. */
     val history = SourceHistory()
+
+    private var heightCm: Double? = null
+
+    /** The length of a step, from the profile height until calibrated. */
+    val stride = StrideLength(memory) { heightCm }
+    private val cadenceSteps = CadenceSteps { stride.meters }
+    private var pedometer: Pair<Int, Instant>? = null
+
+    /** The profile height, which the stride length follows. The app passes it on whenever it changes. */
+    fun setHeight(cm: Double?) {
+        heightCm = cm
+        publish()
+    }
+
+    /** The phone pedometer's count since the session started: the apps call it whenever it changes. */
+    fun reportPedometer(steps: Int) {
+        val now = clock.now()
+        pedometer = steps to now
+        history.record(PEDOMETER, Quantity.STEPS, now, steps.toDouble())
+        publish()
+    }
+
+    private var healthSteps: Pair<Long, Instant>? = null
+
+    /**
+     * Today's steps from a connected health app (Health Connect, Apple Health), or null when none is: the steps card
+     * lists it, so the steps always have a source to show even with no device or pedometer.
+     */
+    fun reportHealthSteps(steps: Long?) {
+        healthSteps = steps?.let { it to clock.now() }
+        publish()
+    }
+
+    /** Restarts the steps counts, for a new session. */
+    fun resetSteps() {
+        cadenceSteps.reset()
+        pedometer = null
+        history.clear()
+        publish()
+    }
+
+    /** [steps] counted over [distanceMeters]: the stride length follows from them. Returns false for an implausible stride. */
+    fun calibrateStride(steps: Int, distanceMeters: Double): Boolean = stride.calibrate(steps, distanceMeters).also { publish() }
+
+    fun resetStride() {
+        stride.resetCalibration()
+        publish()
+    }
+
+    /** The details screen of a card, or null when no connected device sends [quantity]. */
+    fun details(quantity: Quantity): LiveDataDetailsUi? {
+        val card = liveCard(quantity) ?: return null
+        val now = clock.now()
+        val sources = card.rows.filter { it.key != null }
+        val chosenKey = card.rows.firstOrNull { it.selected }?.let { row -> row.key ?: sources.firstOrNull { it.kind == row.via && (it.kind != RowKind.DEVICE || it.name == row.name) }?.key }
+        val window = LiveDataDetailsUi.WINDOW_SECONDS.seconds
+        val series = sources.map { row ->
+            val points = history.series(quantity)[row.key].orEmpty().filter { now - it.at <= window }
+            SourceSeriesUi(row.key!!, row.name, row.key == chosenKey, points)
+        }.filter { it.points.isNotEmpty() }
+        val latest = sources.mapNotNull { row -> row.value?.let { row.key!! to it } }.sortedBy { it.second }
+        val gap = if (latest.size < 2) null else {
+            val high = latest.last()
+            val low = latest.first()
+            BiggestGap(high.first, low.first, high.second - low.second, if (high.second == 0.0) 0.0 else (high.second - low.second) / kotlin.math.abs(high.second) * 100)
+        }
+        return LiveDataDetailsUi(card, series, gap, stride.meters, stride.isCalibrated)
+    }
 
     private val _state = MutableStateFlow(DevicesUiState())
     val state: StateFlow<DevicesUiState> = _state.asStateFlow()
@@ -228,7 +290,7 @@ class DevicesModel(
     fun add(key: String) {
         val device = found[key] ?: return
         if (known.none { it.key == key }) {
-            known = known + Known(key, device.name ?: key, device.kind ?: DeviceKind.TREADMILL, autoConnect = true)
+            known = known + Known(key, device.name ?: key, device.kind, autoConnect = true)
             saveKnown()
         }
         connect(key)
@@ -315,7 +377,8 @@ class DevicesModel(
         val link = Link(device)
         links[device.key] = link
         link.seen += defaults(device.kind)
-        if (device.kind == DeviceKind.TREADMILL) {
+        // An unknown device is tried as a treadmill: some machines list FTMS only once connected.
+        if (device.kind == null || device.kind == DeviceKind.TREADMILL) {
             val connection = TreadmillConnection(bleLink, scope)
             link.treadmill = connection
             link.jobs = listOf(
@@ -330,7 +393,7 @@ class DevicesModel(
             )
             connection.start()
         } else {
-            val connection = SensorConnection(bleLink, device.kind, scope)
+            val connection = SensorConnection(bleLink, checkNotNull(device.kind), scope)
             link.sensor = connection
             link.jobs = listOf(
                 scope.launch { connection.state.collect { onState(link, it) } },
@@ -381,6 +444,10 @@ class DevicesModel(
         link.latest = metrics
         link.signal.add(now)
         record(link, now, metrics)
+        if (source(Quantity.CADENCE) === link) {
+            cadenceSteps.add(now, metrics.cadenceSpm, source(Quantity.SPEED)?.latest?.speedKmh)
+            history.record(ESTIMATE, Quantity.STEPS, now, cadenceSteps.steps.toDouble())
+        }
         if (speed != null) link.seen += Quantity.SPEED
         if (metrics.heartRateBpm != null) link.seen += Quantity.HEART_RATE
         if (metrics.cadenceSpm != null) link.seen += Quantity.CADENCE
@@ -451,11 +518,12 @@ class DevicesModel(
             ?: candidates.minByOrNull { priority(quantity, it.known.kind) }
     }
 
-    private fun priority(quantity: Quantity, kind: DeviceKind) = when (quantity) {
+    /** Lower wins; an unknown device comes last. */
+    private fun priority(quantity: Quantity, kind: DeviceKind?) = when (quantity) {
         Quantity.SPEED, Quantity.CADENCE -> listOf(DeviceKind.FOOT_POD, DeviceKind.TREADMILL, DeviceKind.HEART_RATE)
         Quantity.HEART_RATE -> listOf(DeviceKind.HEART_RATE, DeviceKind.TREADMILL, DeviceKind.FOOT_POD)
         else -> listOf(DeviceKind.TREADMILL, DeviceKind.FOOT_POD, DeviceKind.HEART_RATE)
-    }.indexOf(kind)
+    }.indexOf(kind).let { if (it < 0) Int.MAX_VALUE else it }
 
     private fun treadmillBelt(): BeltStatus =
         links.values.firstOrNull { it.known.kind == DeviceKind.TREADMILL && it.status == ConnectionStatus.CONNECTED }?.belt
@@ -464,7 +532,6 @@ class DevicesModel(
     private fun provides(device: Known): Set<Quantity> = links[device.key]?.seen ?: defaults(device.kind)
 
     private fun publish() {
-        val used = Quantity.entries.associateWith { source(it)?.known?.key }
         val rows = known.map { device ->
             val link = links[device.key]
             val provides = Quantity.entries.filter { it in provides(device) }
@@ -481,16 +548,10 @@ class DevicesModel(
                 batteryPercent = link?.battery,
                 autoConnect = device.autoConnect,
                 provides = provides,
-                usedFor = provides.filter { used[it] == device.key },
                 error = failures[device.key],
                 notSharing = notSharing(link),
                 signal = link?.signal?.quality(clock.now()),
             )
-        }
-        val sources = Quantity.entries.mapNotNull { quantity ->
-            val options = known.filter { quantity in provides(it) }.map { SourceOption(it.key, it.name) }
-            if (options.size < 2) return@mapNotNull null
-            SourceUi(quantity, memory.getString(sourceKey(quantity))?.takeIf { key -> options.any { it.key == key } }, options)
         }
         val knownKeys = known.map { it.key }.toSet()
         _available.value = links.values.filter { it.status == ConnectionStatus.CONNECTED }.flatMap { it.seen }.toSet()
@@ -500,11 +561,71 @@ class DevicesModel(
                 found = found.values
                     .filter { device -> device.id !in knownKeys }
                     .map { d -> FoundDeviceUi(d.id, d.name ?: d.id, d.kind, d.rssi) },
-                sources = sources,
                 connectedCount = links.values.count { link -> link.status == ConnectionStatus.CONNECTED },
                 startingUp = startingUp,
+                liveData = Quantity.entries.mapNotNull { q -> liveCard(q) },
             )
         }
+    }
+
+    /** The sources of [quantity] among the connected devices and the phone, with the one Live uses ticked. */
+    private fun liveCard(quantity: Quantity): LiveDataCardUi? {
+        val now = clock.now()
+        val rows = mutableListOf<SourceRowUi>()
+        fun seconds(at: Instant?) = at?.let { (now - it).inWholeMilliseconds / 1000.0 }
+        if (quantity == Quantity.STEPS) {
+            pedometer?.let { (count, at) ->
+                rows += SourceRowUi(RowKind.PHONE_PEDOMETER, PEDOMETER, "", Origin.MEASURED, count.toDouble(), seconds(at), false)
+            }
+            val cadenceLink = source(Quantity.CADENCE)
+            if (cadenceLink != null) {
+                rows += SourceRowUi(RowKind.CADENCE_ESTIMATE, ESTIMATE, "", Origin.CALCULATED, cadenceSteps.steps.toDouble(), seconds(cadenceLink.lastAt), false)
+            }
+            healthSteps?.let { (count, at) ->
+                rows += SourceRowUi(RowKind.HEALTH_APP, HEALTH_APP, "", Origin.MEASURED, count.toDouble(), seconds(at), false)
+            }
+        } else {
+            links.values.filter { it.status == ConnectionStatus.CONNECTED && quantity in it.seen }.forEach { link ->
+                val m = link.latest
+                val value = when (quantity) {
+                    Quantity.SPEED -> m?.speedKmh
+                    Quantity.HEART_RATE -> m?.heartRateBpm?.toDouble()
+                    Quantity.CADENCE -> m?.cadenceSpm?.toDouble()
+                    Quantity.INCLINE -> m?.inclinePercent
+                    Quantity.ENERGY -> m?.energyKcal?.toDouble()
+                    Quantity.POWER -> m?.powerWatts?.toDouble()
+                    Quantity.STEPS -> null
+                }
+                rows += SourceRowUi(RowKind.DEVICE, link.known.key, link.known.name, Origin.MEASURED, value, seconds(link.lastSeenAt[quantity]), false)
+            }
+        }
+        if (rows.isEmpty()) return null
+        val chosen = memory.getString(sourceKey(quantity))
+        val automatic: SourceRowUi? = if (quantity == Quantity.STEPS) {
+            val byKind = rows.associateBy { it.kind }
+            val pick = StepsSources.pick(
+                null,
+                buildSet {
+                    if (RowKind.PHONE_PEDOMETER in byKind) add(StepsSource.PHONE_PEDOMETER)
+                    if (RowKind.CADENCE_ESTIMATE in byKind) add(StepsSource.CADENCE_ESTIMATE)
+                },
+            )
+            when (pick) {
+                StepsSource.PHONE_PEDOMETER -> byKind[RowKind.PHONE_PEDOMETER]
+                StepsSource.CADENCE_ESTIMATE -> byKind[RowKind.CADENCE_ESTIMATE]
+                null -> null
+            }
+        } else {
+            source(quantity)?.known?.key?.let { key -> rows.firstOrNull { it.key == key } }
+        }
+        val picked = rows.firstOrNull { it.key == chosen }
+        val withTick = rows.map { it.copy(selected = picked != null && it === picked) }
+        if (rows.size < 2) return LiveDataCardUi(quantity, rows.map { it.copy(selected = true) }, hasDetails = false)
+        val auto = SourceRowUi(
+            RowKind.AUTOMATIC, null, automatic?.name.orEmpty(), automatic?.origin ?: Origin.MEASURED, automatic?.value, automatic?.ageSeconds,
+            selected = picked == null, via = automatic?.kind,
+        )
+        return LiveDataCardUi(quantity, listOf(auto) + withTick, hasDetails = true)
     }
 
     private fun loadKnown(): List<Known> {
@@ -518,7 +639,7 @@ class DevicesModel(
         return memory.getString(KNOWN).orEmpty().lines().mapNotNull { line ->
             val parts = line.split('\t', limit = 4)
             if (parts.size < 4) return@mapNotNull null
-            val kind = DeviceKind.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
+            val kind = if (parts[0] == UNKNOWN) null else DeviceKind.entries.firstOrNull { it.name == parts[0] } ?: return@mapNotNull null
             Known(key = parts[2], name = parts[3], kind = kind, autoConnect = parts[1] == "auto")
         }
     }
@@ -527,7 +648,7 @@ class DevicesModel(
 
     /** One line per device, tab-separated, the name last since it is the only free text. */
     private fun encode(devices: List<Known>) =
-        devices.joinToString("\n") { "${it.kind.name}\t${if (it.autoConnect) "auto" else "manual"}\t${it.key}\t${it.name.replace('\n', ' ')}" }
+        devices.joinToString("\n") { "${it.kind?.name ?: UNKNOWN}\t${if (it.autoConnect) "auto" else "manual"}\t${it.key}\t${it.name.replace('\n', ' ')}" }
 
     /** Callback form of [state] for Swift. Returns a handle to stop watching. */
     fun watch(onChange: (DevicesUiState) -> Unit): Cancellable = state.watchIn(scope, onChange)
@@ -537,23 +658,30 @@ class DevicesModel(
         stopScanning()
     }
 
-    private companion object {
-        const val KNOWN = "devices.known"
-        const val OLD_KEY = "treadmill.key"
-        const val OLD_NAME = "treadmill.name"
-        val PENDING_TIMEOUT = 30.seconds
-        val STARTUP_GRACE = 3.seconds
-        val MAX_GAP = 5.seconds
+    companion object {
+        /** Source keys of the steps card that are not devices. */
+        const val PEDOMETER = "pedometer"
+        const val ESTIMATE = "estimate"
+        const val HEALTH_APP = "health"
+        private const val KNOWN = "devices.known"
+        private const val OLD_KEY = "treadmill.key"
+        private const val OLD_NAME = "treadmill.name"
+        private val PENDING_TIMEOUT = 30.seconds
+        private val STARTUP_GRACE = 3.seconds
+        private val MAX_GAP = 5.seconds
 
-        fun sourceKey(quantity: Quantity) = "devices.source.${quantity.name}"
+        private fun sourceKey(quantity: Quantity) = "devices.source.${quantity.name}"
 
-        fun defaults(kind: DeviceKind) = when (kind) {
+        private const val UNKNOWN = "UNKNOWN"
+
+        private fun defaults(kind: DeviceKind?) = when (kind) {
+            null -> emptySet()
             DeviceKind.TREADMILL -> setOf(Quantity.SPEED)
             DeviceKind.FOOT_POD -> setOf(Quantity.SPEED, Quantity.CADENCE)
             DeviceKind.HEART_RATE -> setOf(Quantity.HEART_RATE)
         }
 
-        fun capability(metric: MachineMetric) = when (metric) {
+        private fun capability(metric: MachineMetric) = when (metric) {
             MachineMetric.INCLINATION -> Quantity.INCLINE
             MachineMetric.HEART_RATE -> Quantity.HEART_RATE
             MachineMetric.EXPENDED_ENERGY -> Quantity.ENERGY

@@ -1,13 +1,14 @@
 import SwiftUI
 import Shared
 
-/// You: the profile card with its badge, then Statistics for the chosen period. The cog opens Settings, the card opens the
+/// You: the profile card with its badge, Today's glance cards, then Statistics for the chosen period. The cog opens Settings, the card opens the
 /// profile and Edit chooses and orders the blocks. The other blocks (records, body map, focus split, cardio, volume and
 /// load, time of day) wait for their own issues.
 struct YouView: View {
     @ObservedObject var you: Observed<YouModel, YouState>
     @ObservedObject var account: Observed<AccountModel, AccountState>
     @ObservedObject var profile: Observed<ProfileModel, ProfileUi>
+    @ObservedObject var today: Observed<TodayModel, TodayState>
     @Environment(\.unitSystem) private var units
     @State private var editing = false
 
@@ -16,6 +17,7 @@ struct YouView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: PoulpySpace.md) {
                 profileCard
+                TodaySection(today: today)
                 HStack {
                     Text("you.statistics")
                         .textCase(.uppercase)

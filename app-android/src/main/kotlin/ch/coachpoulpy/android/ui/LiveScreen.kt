@@ -329,13 +329,33 @@ private fun ChoicePicker(state: LiveUiState, model: LiveModel) {
     val context = LocalContext.current
     // The recording notification needs asking on Android 13+; the answer changes nothing else.
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // The phone's step counter needs physical activity allowed: asked once per launch, with the reason first, never blocking the recording.
+    val steps = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) PhonePedometer.start(context) }
+    var explainSteps by rememberSaveable { mutableStateOf(false) }
     val start = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
             notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        if (!PhonePedometer.allowed(context) && !PhonePedometer.asked) {
+            PhonePedometer.asked = true
+            explainSteps = true
+        }
         model.startRecording(state.selected)
+    }
+    if (explainSteps) {
+        AlertDialog(
+            onDismissRequest = { explainSteps = false },
+            text = { Text(stringResource(R.string.devices_stepsPermission)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    explainSteps = false
+                    steps.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+                }) { Text(stringResource(R.string.devices_stepsAllow)) }
+            },
+            dismissButton = { TextButton(onClick = { explainSteps = false }) { Text(stringResource(R.string.devices_stepsNotNow)) } },
+        )
     }
     Text(
         stringResource(R.string.live_whatDoing).uppercase(Locale.getDefault()),

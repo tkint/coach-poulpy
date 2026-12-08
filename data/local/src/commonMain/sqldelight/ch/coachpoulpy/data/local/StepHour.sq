@@ -1,0 +1,17 @@
+-- Steps counted on this phone through the day, by local hour (#585). The day is a local date (2026-12-07) and the hour
+-- 0 to 23, so steps stay on their day when the phone changes time zone. Kept on the phone: they don't follow the account.
+CREATE TABLE step_hour (
+    day TEXT NOT NULL,
+    hour INTEGER NOT NULL,
+    steps INTEGER NOT NULL,
+    PRIMARY KEY (day, hour)
+);
+
+startHour:
+INSERT OR IGNORE INTO step_hour(day, hour, steps) VALUES (?, ?, 0);
+
+addSteps:
+UPDATE step_hour SET steps = steps + ? WHERE day = ? AND hour = ?;
+
+hoursSince:
+SELECT * FROM step_hour WHERE day >= ? ORDER BY day, hour;

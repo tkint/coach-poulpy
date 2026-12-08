@@ -111,7 +111,12 @@ enum class SettingsPage(val parent: SettingsPage?) {
     WEIGHT(PROFILE),
     HEIGHT(PROFILE),
     DEVICES(SETTINGS),
+    DATA_SOURCES(DEVICES),
     EDIT_STATISTICS(HUB),
+    STEPS(HUB),
+
+    /** Data sources opened from the Steps page's Source row, so going back returns there. */
+    STEPS_SOURCES(STEPS),
 }
 
 /**
@@ -825,7 +830,7 @@ private fun LogSheet(metric: BodyMetric, system: UnitSystem, language: String, s
 
 /** Settings › Devices, now a page of its own with a back arrow. */
 @Composable
-internal fun DevicesPage(graph: AppGraph, onBack: () -> Unit, onOpen: (DeviceRoute) -> Unit, modifier: Modifier = Modifier) {
+internal fun DevicesPage(graph: AppGraph, onBack: () -> Unit, onOpen: (DeviceRoute) -> Unit, onDataSources: () -> Unit, modifier: Modifier = Modifier) {
     SubPage(
         title = stringResource(R.string.settings_devices),
         subtitle = null,
@@ -836,5 +841,5 @@ internal fun DevicesPage(graph: AppGraph, onBack: () -> Unit, onOpen: (DeviceRou
                 Icon(Lucide.Plus, contentDescription = stringResource(R.string.devices_add))
             }
         },
-    ) { Devices(graph, onOpen) }
+    ) { Devices(graph, onOpen, onDataSources) }
 }
