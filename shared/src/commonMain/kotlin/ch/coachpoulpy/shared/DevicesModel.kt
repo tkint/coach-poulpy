@@ -75,7 +75,7 @@ data class DevicesUiState(
      * ran: they are about to connect, so Live waits for them rather than flashing its empty state.
      */
     val startingUp: Boolean = false,
-    /** Settings › Live data: one card per number a connected device (or the phone) sends. */
+    /** Data sources: one card per number an added device, the phone or a health app can send, connected or not. */
     val liveData: List<LiveDataCardUi> = emptyList(),
 )
 
@@ -568,7 +568,7 @@ class DevicesModel(
         }
     }
 
-    /** The sources of [quantity] among the connected devices and the phone, with the one Live uses ticked. */
+    /** The sources of [quantity] among the added devices (connected or not), the phone and a health app, with the one Live uses ticked. */
     private fun liveCard(quantity: Quantity): LiveDataCardUi? {
         val now = clock.now()
         val rows = mutableListOf<SourceRowUi>()
@@ -597,6 +597,10 @@ class DevicesModel(
                     Quantity.STEPS -> null
                 }
                 rows += SourceRowUi(RowKind.DEVICE, link.known.key, link.known.name, Origin.MEASURED, value, seconds(link.lastSeenAt[quantity]), false)
+            }
+            // Added devices that aren't connected are sources too: they can be picked for when they are.
+            known.filter { device -> rows.none { it.key == device.key } && quantity in provides(device) }.forEach { device ->
+                rows += SourceRowUi(RowKind.DEVICE, device.key, device.name, Origin.MEASURED, null, null, false, connected = false)
             }
         }
         if (rows.isEmpty()) return null

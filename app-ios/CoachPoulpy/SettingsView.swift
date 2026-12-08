@@ -765,7 +765,9 @@ private func rowDetail(_ row: SourceRowUi, stride: Double?) -> String? {
     case .phonePedometer: return L("devices.pedometerDetail")
     case .cadenceEstimate: return L("devices.estimateDetail %@", stride.map(strideText) ?? "—")
     case .healthApp: return L("devices.healthDetail")
-    default: return row.ageSeconds.map { L("devices.ageMeasured %@", age($0.doubleValue)) } ?? L("devices.waitingMeasured")
+    default:
+        if !row.connected { return L("devices.statusIdle") }
+        return row.ageSeconds.map { L("devices.ageMeasured %@", age($0.doubleValue)) } ?? L("devices.waitingMeasured")
     }
 }
 
