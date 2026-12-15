@@ -510,7 +510,14 @@
     "updateRateValue": "{rate} / s",
     "gaps": "Gaps",
     "gapsHint": "No reading for more than 3 seconds",
-    "liveDataNone": "Connect a device to see what it sends.",
+    "noSource": "No source yet",
+    "noSourceSpeed": "From a treadmill or a foot pod",
+    "noSourceHeartRate": "From a heart rate band, or a treadmill with grips",
+    "noSourceCadence": "From a foot pod",
+    "noSourceIncline": "From a treadmill",
+    "noSourceEnergy": "From a treadmill",
+    "noSourcePower": "From a treadmill",
+    "noSourceSteps": "From the phone, a foot pod or a health app",
     "stepsNotNow": "Not now"
   },
   "kind": {

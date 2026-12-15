@@ -5,6 +5,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.runCurrent
@@ -21,6 +22,9 @@ class DevicesModelTest {
         assertEquals("Domyos", row.name)
         assertEquals(false, row.connected)
         assertNull(row.value)
+        // Every reading has its card, even with no source yet.
+        assertEquals(Quantity.entries, devices.state.value.liveData.map { it.quantity })
+        assertTrue(devices.state.value.liveData.single { it.quantity == Quantity.HEART_RATE }.rows.isEmpty())
     }
 
     @Test

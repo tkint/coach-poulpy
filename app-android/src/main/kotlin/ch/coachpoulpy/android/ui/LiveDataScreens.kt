@@ -93,11 +93,32 @@ fun LiveDataScreen(graph: AppGraph, onBack: () -> Unit, onOpen: (DeviceRoute) ->
                 onHeader = if (card.hasDetails) ({ onOpen(DeviceRoute.LiveDataDetails(card.quantity)) }) else null,
             ) {
                 card.rows.forEach { row -> SourceRow(card.quantity, row, units.units, stride) { model.setSource(card.quantity, row.key) } }
+                if (card.rows.isEmpty()) NoSourceRow(card.quantity)
             }
         }
-        if (state.liveData.isEmpty()) Text(stringResource(R.string.devices_liveDataNone), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/** A reading nothing sends yet: what can, so the screen shows everything the app reads. */
+@Composable
+private fun NoSourceRow(quantity: Quantity) {
+    Column(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = PoulpySpace.md, vertical = PoulpySpace.sm)) {
+        Text(stringResource(R.string.devices_noSource), fontSize = 15.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(quantity.canSend), fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** What can send each reading, for a card with no source yet. */
+private val Quantity.canSend: Int
+    get() = when (this) {
+        Quantity.SPEED -> R.string.devices_noSourceSpeed
+        Quantity.HEART_RATE -> R.string.devices_noSourceHeartRate
+        Quantity.CADENCE -> R.string.devices_noSourceCadence
+        Quantity.INCLINE -> R.string.devices_noSourceIncline
+        Quantity.ENERGY -> R.string.devices_noSourceEnergy
+        Quantity.POWER -> R.string.devices_noSourcePower
+        Quantity.STEPS -> R.string.devices_noSourceSteps
+    }
 
 /** One number's details: pick the source, compare the devices over the last minute, and for steps the stride length. */
 @Composable

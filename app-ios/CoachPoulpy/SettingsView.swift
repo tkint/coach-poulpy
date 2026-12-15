@@ -572,10 +572,18 @@ private struct DataSourcesView: View {
                                 devices.model.setSource(quantity: card.quantity, key: row.key)
                             }
                         }
+                        if card.rows.isEmpty {
+                            // A reading nothing sends yet: what can, so the screen shows everything the app reads.
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text("devices.noSource").font(.custom(PoulpyFontFace.nunitoBold, size: 15, relativeTo: .subheadline))
+                                Text(canSend(card.quantity)).font(.poulpy(.footnote))
+                            }
+                            .foregroundStyle(PoulpyColor.onSurfaceVariant)
+                            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+                            .padding(.horizontal, PoulpySpace.md)
+                            .accessibilityElement(children: .combine)
+                        }
                     }
-                }
-                if state.liveData.isEmpty {
-                    Text("devices.liveDataNone").font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
                 }
             }
             .padding(.horizontal, PoulpySpace.lg)
@@ -857,6 +865,19 @@ private struct CompareChart: View {
         if series.key == DevicesModel.Companion.shared.ESTIMATE { return L("devices.estimateSource") }
         if series.key == DevicesModel.Companion.shared.HEALTH_APP { return L("you.appleHealth") }
         return series.name
+    }
+}
+
+/// What can send each reading, for a card with no source yet.
+private func canSend(_ quantity: Quantity) -> String {
+    switch quantity {
+    case .speed: return L("devices.noSourceSpeed")
+    case .heartRate: return L("devices.noSourceHeartRate")
+    case .cadence: return L("devices.noSourceCadence")
+    case .incline: return L("devices.noSourceIncline")
+    case .energy: return L("devices.noSourceEnergy")
+    case .power: return L("devices.noSourcePower")
+    default: return L("devices.noSourceSteps")
     }
 }
 

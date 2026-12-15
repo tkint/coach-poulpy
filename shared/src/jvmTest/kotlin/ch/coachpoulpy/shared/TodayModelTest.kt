@@ -102,7 +102,7 @@ class TodayModelTest {
         assertEquals(RowKind.HEALTH_APP, row.kind)
         assertEquals(5000.0, row.value)
         today.reportHealth(null)
-        assertTrue(devices.state.value.liveData.none { it.quantity == Quantity.STEPS })
+        assertTrue(devices.state.value.liveData.single { it.quantity == Quantity.STEPS }.rows.isEmpty())
     }
 
     @Test
