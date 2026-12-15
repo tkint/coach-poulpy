@@ -204,6 +204,8 @@ data class SourceRowUi(
     val selected: Boolean,
     /** For the automatic row: the kind of the row it picks. */
     val via: RowKind? = null,
+    /** False for an added device that isn't connected now: listed so it can be picked, with no value. */
+    val connected: Boolean = true,
 )
 
 /** One card of Settings › Live data: every source of a number, one of them picked. */

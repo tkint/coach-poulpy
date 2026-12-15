@@ -5,12 +5,28 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 
 class DevicesModelTest {
+    @Test
+    fun anAddedDeviceThatIsNotConnectedIsStillASource() = runTest {
+        val memory = MemoryStore()
+        memory.putString("devices.known", "TREADMILL\tmanual\tAA:BB\tDomyos")
+        val devices = DevicesModel(FakeCentral(), memory, backgroundScope)
+        runCurrent()
+        val row = devices.state.value.liveData.single { it.quantity == Quantity.SPEED }.rows.single()
+        assertEquals("Domyos", row.name)
+        assertEquals(false, row.connected)
+        assertNull(row.value)
+        // Every reading has its card, even with no source yet.
+        assertEquals(Quantity.entries, devices.state.value.liveData.map { it.quantity })
+        assertTrue(devices.state.value.liveData.single { it.quantity == Quantity.HEART_RATE }.rows.isEmpty())
+    }
+
     @Test
     fun foundDevicesKeepTheirPlaceWhileTheScanRuns() = runTest {
         val central = FakeCentral()

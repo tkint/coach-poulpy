@@ -510,7 +510,14 @@
     "updateRateValue": "{rate} / s",
     "gaps": "Trous",
     "gapsHint": "Aucune mesure pendant plus de 3 secondes",
-    "liveDataNone": "Connectez un appareil pour voir ce qu’il envoie.",
+    "noSource": "Aucune source pour l’instant",
+    "noSourceSpeed": "D’un tapis de course ou d’un capteur de foulée",
+    "noSourceHeartRate": "D’une ceinture cardio, ou d’un tapis avec poignées",
+    "noSourceCadence": "D’un capteur de foulée",
+    "noSourceIncline": "D’un tapis de course",
+    "noSourceEnergy": "D’un tapis de course",
+    "noSourcePower": "D’un tapis de course",
+    "noSourceSteps": "Du téléphone, d’un capteur de foulée ou d’une app santé",
     "stepsNotNow": "Plus tard"
   },
   "kind": {
