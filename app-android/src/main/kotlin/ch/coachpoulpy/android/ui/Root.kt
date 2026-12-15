@@ -196,7 +196,8 @@ fun CoachPoulpyRoot(
                     language = language,
                     page = settingsPage,
                     onPage = {
-                        if (devicesFromLive && it != SettingsPage.DEVICES) {
+                        // Opened from Live, Devices and the pages under it (Data sources) stay; going back past Devices returns to Live.
+                        if (devicesFromLive && generateSequence(it) { page -> page.parent }.none { page -> page == SettingsPage.DEVICES }) {
                             devicesFromLive = false
                             settingsPage = SettingsPage.HUB
                             tab = Tab.HOME
