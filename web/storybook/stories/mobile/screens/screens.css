@@ -1272,6 +1272,13 @@
 .cp-screen .measure-text { display: flex; flex-direction: column; }
 .cp-screen .measure-text small { font-size: 13px; line-height: 18px; font-weight: 600; color: var(--cp-on-surface-variant); }
 .cp-screen .measure-value { font-weight: 800; font-size: 16px; font-variant-numeric: tabular-nums; }
+.cp-screen .measure-list li.measure-choice { flex-wrap: wrap; row-gap: 6px; }
+.cp-screen .measure-use { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; font-size: 14px; line-height: 20px; font-weight: 700; color: var(--cp-on-surface-variant); }
+.cp-screen .measure-use .switch { width: 44px; height: 26px; border-radius: var(--cp-radius-pill); background: var(--cp-outline); position: relative; flex: none; }
+.cp-screen .measure-use .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--cp-surface); }
+.cp-screen .measure-use .switch[aria-checked="true"] { background: var(--cp-primary); }
+.cp-screen .measure-use .switch[aria-checked="true"]::after { left: 21px; background: var(--cp-on-primary); }
+.cp-screen .measure-used { font-size: 13px; line-height: 18px; font-weight: 700; color: var(--cp-on-surface-variant); }
 .cp-screen .error-card .error-text { display: flex; flex-direction: column; gap: 4px; }
 .cp-screen .error-card .error-text strong { font-size: 16px; line-height: 21px; font-weight: 800; }
 .cp-screen .error-card .error-text span { font-size: 14px; line-height: 20px; font-weight: 600; color: var(--cp-on-surface); }

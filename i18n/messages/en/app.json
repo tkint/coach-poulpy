@@ -447,6 +447,7 @@
     "autoConnect": "Connect automatically",
     "autoConnectHint": "When the app opens and it is nearby",
     "measures": "What it measures",
+    "useDevice": "Use this device",
     "used": "Used",
     "usedInstead": "{name} used instead",
     "changeSources": "Change which device is used",
