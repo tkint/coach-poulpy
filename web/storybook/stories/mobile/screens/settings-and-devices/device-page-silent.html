@@ -9,10 +9,11 @@
     </section>
     <span class="label label-row">What it sends</span>
     <ul class="measure-list" id="measures">
-      <li><span class="measure-text"><strong>Heart rate</strong><small>Last reading 2 minutes ago</small></span><span class="measure-value">—</span></li>
-      <li><span class="measure-text"><strong>Steps</strong><small>Synced 4 minutes ago</small></span><span class="measure-value">4 812</span></li>
+      <li class="measure-choice"><span class="measure-text"><strong>Heart rate</strong><small>Last reading 2 minutes ago</small></span><span class="measure-value">—</span><span class="measure-use">Use this device<span class="switch" role="switch" aria-checked="false" aria-label="Use this device for heart rate"></span></span></li>
+      <li class="measure-choice"><span class="measure-text"><strong>Steps</strong><small>Synced 4 minutes ago</small></span><span class="measure-value">4 812</span><span class="measure-use"><span class="measure-used">Used</span></span></li>
       <li><span class="measure-text"><strong>Battery</strong><small>Read when connected</small></span><span class="measure-value">82%</span></li>
     </ul>
+    <button type="button" class="text-button">Change which device is used</button>
     <div style="display: flex; gap: var(--cp-space-sm);">
       <MobileButton kind="secondary" size="md" class="text-button" style="border: 2px solid var(--cp-outline);">Disconnect</MobileButton>
       <button type="button" class="text-button text-button--danger">Forget this device</button>

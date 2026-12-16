@@ -312,7 +312,13 @@ fun CoachPoulpyRoot(
                     },
                     onClose = close,
                 )
-                "device" -> DeviceScreen(graph, key = arg, onBack = close)
+                "device" -> DeviceScreen(
+                    graph, key = arg, onBack = close,
+                    onDataSources = {
+                        close()
+                        settingsPage = SettingsPage.DATA_SOURCES
+                    },
+                )
                 "live-data" -> Scaffold { padding -> LiveDataDetailsScreen(graph, Quantity.valueOf(arg), onBack = close, modifier = Modifier.padding(padding)) }
                 else -> LaunchedEffect(current) { close() }
             }
