@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/vue3-vite'
-import { expect } from 'storybook/test'
+import { expect, userEvent, waitFor } from 'storybook/test'
 import { screen } from '../screen'
+import { find } from '../play'
 import screenHealthConnect from './health-connect.html?raw'
 
 // Settings › Devices › Health Connect (#23): the page the Health Connect row opens. A switch, off by default, saves
@@ -19,11 +20,12 @@ export const SwitchOff: Story = {
   name: "Switch off",
   ...screen(screenHealthConnect, { state: 'off' }),
   play: async ({ canvasElement }) => {
-    const root = canvasElement.querySelector('div')!.shadowRoot!
-    const sw = root.querySelector('#write-sessions [role=switch]') as HTMLElement
-    await expect(sw.getAttribute('aria-checked')).toBe('false')
-    sw.click()
-    await expect(sw.getAttribute('aria-checked')).toBe('true')
+    const aria = () => find(canvasElement, '#write-sessions [role=switch]')!.getAttribute('aria-checked')
+    await expect(aria()).toBe('false')
+    await userEvent.click(find(canvasElement, '#write-sessions [role=switch]')!)
+    await waitFor(() => expect(aria()).toBe('true'))
+    await userEvent.click(find(canvasElement, '#write-sessions [role=switch]')!)
+    await waitFor(() => expect(aria()).toBe('false'))
   },
 }
 /** Health Connect, switch on: each finished session is saved once; deleting one in the app removes it there. */
