@@ -58,6 +58,7 @@ import ch.coachpoulpy.core.model.BodyMetric
 import ch.coachpoulpy.device.ftms.DeviceKind
 import ch.coachpoulpy.shared.AppGraph
 import ch.coachpoulpy.shared.ConnectionStatus
+import ch.coachpoulpy.shared.DeviceMeasureUi
 import ch.coachpoulpy.shared.KnownDeviceUi
 import ch.coachpoulpy.shared.Quantity
 import java.util.Locale
@@ -267,7 +268,7 @@ fun DeviceAddScreen(graph: AppGraph, onBack: () -> Unit) {
 
 /** One added device: what it sends and how steady its signal is, plus connect, auto-connect and forget. */
 @Composable
-fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit) {
+fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit, onDataSources: () -> Unit) {
     val context = LocalContext.current
     val model = remember(graph) { graph.devices(AppPreferences(context)) }
     val state by model.state.collectAsStateWithLifecycle()
@@ -314,6 +315,8 @@ fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit) {
                         stringResource(quantity.label),
                         detail,
                         row?.value?.takeIf { quantity !in device.notSharing }?.let { formatValue(quantity, it, units.units, withUnit = true) } ?: "—",
+                        choice = device.measures.firstOrNull { it.quantity == quantity },
+                        onUse = { on -> model.useDevice(device.key, quantity, on) },
                     )
                 }
                 device.batteryPercent?.let {
@@ -321,6 +324,7 @@ fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit) {
                 }
             }
         }
+        TextButton(onClick = onDataSources, modifier = Modifier.height(PoulpySize.touch)) { Text(stringResource(R.string.devices_changeSources)) }
         val signal = device.signal
         if (connected && signal != null && device.notSharing.isEmpty()) {
             SectionLabel(R.string.devices_signal)
@@ -376,14 +380,28 @@ fun DeviceScreen(graph: AppGraph, key: String, onBack: () -> Unit) {
     }
 }
 
+/** One number of a device: its value, then "Use this device" when another device sends it too, or "Used" when this one is the only source. */
 @Composable
-private fun MeasureRow(title: String, hint: String?, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.Bold)
-            hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+private fun MeasureRow(title: String, hint: String?, value: String, choice: DeviceMeasureUi? = null, onUse: (Boolean) -> Unit = {}) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.Bold)
+                hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            Text(value, fontWeight = FontWeight.ExtraBold)
         }
-        Text(value, fontWeight = FontWeight.ExtraBold)
+        if (choice != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(if (choice.canChoose) R.string.devices_useDevice else R.string.devices_used),
+                    modifier = Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (choice.canChoose) Switch(checked = choice.isSource, onCheckedChange = onUse)
+            }
+        }
     }
 }
 

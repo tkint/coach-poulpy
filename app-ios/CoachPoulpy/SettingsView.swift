@@ -460,10 +460,21 @@ private struct DeviceView: View {
                         let row = state.liveData.first(where: { $0.quantity == quantity })?.rows.first(where: { $0.key == device.key })
                         let silent = device.notSharing.contains(quantity)
                         let value = silent ? nil : row?.value.map { formatValue(quantity, $0.doubleValue, units) }
-                        MeasureRow(title: quantityLabel(quantity), hint: connected ? sendsLine(device, row: row, silent: silent) : nil, value: value ?? "—")
+                        MeasureRow(
+                            title: quantityLabel(quantity),
+                            hint: connected ? sendsLine(device, row: row, silent: silent) : nil,
+                            value: value ?? "—",
+                            choice: device.measures.first(where: { $0.quantity == quantity }),
+                            onUse: { model.useDevice(key: device.key, quantity: quantity, on: $0) }
+                        )
                     }
                     if let battery = device.batteryPercent {
                         MeasureRow(title: L("devices.battery2"), hint: L("devices.batteryHint"), value: "\(battery.intValue)%")
+                    }
+                }
+                Section {
+                    NavigationLink(value: SettingsPage.dataSources) {
+                        Text("devices.changeSources").font(.poulpy(.headline))
                     }
                 }
                 if connected, let signal = device.signal, device.notSharing.isEmpty {
@@ -521,17 +532,30 @@ private struct MeasureRow: View {
     let title: String
     let hint: String?
     let value: String
+    var choice: DeviceMeasureUi? = nil
+    var onUse: (Bool) -> Void = { _ in }
 
     var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.poulpy(.headline))
-                if let hint { Text(hint).font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant) }
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.poulpy(.headline))
+                    if let hint { Text(hint).font(.poulpy(.footnote)).foregroundStyle(PoulpyColor.onSurfaceVariant) }
+                }
+                Spacer()
+                Text(value).font(.poulpy(.headline).weight(.heavy)).monospacedDigit()
             }
-            Spacer()
-            Text(value).font(.poulpy(.headline).weight(.heavy)).monospacedDigit()
+            if let choice {
+                if choice.canChoose {
+                    Toggle(isOn: Binding(get: { choice.isSource }, set: onUse)) {
+                        Text("devices.useDevice").font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                    }
+                } else {
+                    Text("devices.used").font(.poulpy(.subheadline)).foregroundStyle(PoulpyColor.onSurfaceVariant)
+                }
+            }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: choice?.canChoose == true ? .contain : .combine)
     }
 }
 

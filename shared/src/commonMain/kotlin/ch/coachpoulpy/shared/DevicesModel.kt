@@ -53,6 +53,8 @@ data class KnownDeviceUi(
     val autoConnect: Boolean,
     /** What it measures, as far as the app knows: its kind's usual numbers and any it has sent. */
     val provides: List<Quantity>,
+    /** One entry per number in [provides]: whether this device is the one used for it, and whether another added device could be instead. */
+    val measures: List<DeviceMeasureUi> = emptyList(),
     /** Why connecting failed, in English: shown as a detail under a localized title. */
     val error: String?,
     /** Connected, and expected to send these, but silent for a while: "not sharing". */
@@ -60,6 +62,13 @@ data class KnownDeviceUi(
     /** How steadily it sends; null until the first reading. */
     val signal: SignalQuality? = null,
 )
+
+/**
+ * One number of a device's page. [canChoose]: another added device sends [quantity] too, so the page offers a
+ * "Use this device" switch. [isSource]: the user picked this device for it, or nothing else sends it, so it is used.
+ * Automatic is not a pick: the switch stays off while the app chooses by itself, as Data sources shows "Automatic".
+ */
+data class DeviceMeasureUi(val quantity: Quantity, val isSource: Boolean, val canChoose: Boolean)
 
 /** A device the scan found that is not added yet. [kind] null: it lists no known service, so it is tried as a treadmill. */
 data class FoundDeviceUi(val key: String, val name: String, val kind: DeviceKind?, val rssi: Int)
@@ -328,6 +337,15 @@ class DevicesModel(
         publish()
     }
 
+    /**
+     * The switch of a device's page: on makes [key] the source of [quantity], off hands it back to automatic.
+     * Off does nothing when another device is the pick, so a switch never clears someone else's choice.
+     */
+    fun useDevice(key: String, quantity: Quantity, on: Boolean) {
+        val chosen = memory.getString(sourceKey(quantity))
+        if (on) setSource(quantity, key) else if (chosen == key) setSource(quantity, null)
+    }
+
     private fun scan() {
         if (scanJob != null) return
         _state.update { it.copy(scanning = true, error = null) }
@@ -548,6 +566,10 @@ class DevicesModel(
                 batteryPercent = link?.battery,
                 autoConnect = device.autoConnect,
                 provides = provides,
+                measures = provides.map { quantity ->
+                    val canChoose = known.any { other -> other.key != device.key && quantity in provides(other) }
+                    DeviceMeasureUi(quantity, isSource = !canChoose || memory.getString(sourceKey(quantity)) == device.key, canChoose = canChoose)
+                },
                 error = failures[device.key],
                 notSharing = notSharing(link),
                 signal = link?.signal?.quality(clock.now()),

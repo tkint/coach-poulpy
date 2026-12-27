@@ -177,6 +177,48 @@ class LiveDataSourcesTest {
     }
 
     @Test
+    fun aDevicePageChoosesAndReleasesItsSourceAndDataSourcesAgrees() = runTest {
+        val central = FakeCentral()
+        val devices = model(central)
+        devices.startScan()
+        runCurrent()
+        devices.add("AA:BB")
+        devices.add("POD")
+        devices.add("BAND")
+        runCurrent()
+        central.treadmill.send(speedCentiKmh = 1000, meters = 100, bpm = 150)
+        central.pod.pod(metersPerSecond256 = 2_800, cadence = 168)
+        central.band.beat(142)
+        runCurrent()
+
+        fun measure(key: String, quantity: Quantity) =
+            devices.state.value.known.first { it.key == key }.measures.first { it.quantity == quantity }
+
+        // Heart rate comes from two devices: a choice exists, and nothing is picked yet.
+        assertTrue(measure("BAND", Quantity.HEART_RATE).canChoose)
+        assertFalse(measure("BAND", Quantity.HEART_RATE).isSource)
+        // Only the pod sends cadence: it is used, with no switch.
+        assertFalse(measure("POD", Quantity.CADENCE).canChoose)
+        assertTrue(measure("POD", Quantity.CADENCE).isSource)
+
+        devices.useDevice("AA:BB", Quantity.HEART_RATE, on = true)
+        assertTrue(measure("AA:BB", Quantity.HEART_RATE).isSource)
+        assertFalse(measure("BAND", Quantity.HEART_RATE).isSource)
+        val picked = devices.state.value.liveData.first { it.quantity == Quantity.HEART_RATE }
+        assertEquals("AA:BB", picked.rows.first { it.selected }.key)
+
+        // Switching on the band moves the choice; switching off a device that is not the pick changes nothing.
+        devices.useDevice("BAND", Quantity.HEART_RATE, on = true)
+        devices.useDevice("AA:BB", Quantity.HEART_RATE, on = false)
+        assertTrue(measure("BAND", Quantity.HEART_RATE).isSource)
+
+        // Switching off the pick hands the number back to automatic.
+        devices.useDevice("BAND", Quantity.HEART_RATE, on = false)
+        assertFalse(measure("BAND", Quantity.HEART_RATE).isSource)
+        assertTrue(devices.state.value.liveData.first { it.quantity == Quantity.HEART_RATE }.rows.first().selected)
+    }
+
+    @Test
     fun theStepsCardPrefersThePhonePedometerAndComparesItWithTheCadenceEstimate() = runTest {
         val central = FakeCentral()
         val devices = model(central)
