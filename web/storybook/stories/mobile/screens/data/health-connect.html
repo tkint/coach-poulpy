@@ -1,0 +1,24 @@
+<main class="phone">
+
+  <MobileTopBar title="Health Connect" leading="back" back-label="Back to devices" />
+  <p class="app-bar-sub">{{ state === 'off' ? 'Reading only' : 'Connected' }}</p>
+  <div class="settings-body" style="padding-top: var(--cp-space-md); gap: var(--cp-space-md);">
+    <section v-if="state === 'refused'" class="error-card" id="refused" data-component="error-card" role="alert">
+      <MobileIcon name="circle-exclamation-point" :size="20" />
+      <div class="error-text"><strong>Health Connect said no</strong><span>Coach Poulpy can't write your sessions there until you allow it. Nothing is sent meanwhile.</span>
+        <div class="error-actions"><button type="button" class="pill-button">Open Health Connect</button></div></div>
+    </section>
+    <span class="label label-row">Your sessions</span>
+    <div class="switch-row" id="write-sessions" data-component="switch-row">
+      <span><strong>Save sessions to Health Connect</strong><small>Each finished session, with its type, start, end, energy and heart rate when known.</small></span>
+      <span class="switch" role="switch" :aria-checked="state === 'on' ? 'true' : 'false'" aria-label="Save sessions to Health Connect" @click="state = state === 'on' ? 'off' : 'on'"></span>
+    </div>
+    <p class="hint" v-if="state === 'on'">Sessions you delete here are removed there too.</p>
+    <span class="label label-row">What Coach Poulpy reads</span>
+    <ul class="measure-list" id="reads">
+      <li><span class="measure-text"><strong>Steps, energy, distance</strong><small>For the whole day, from all your apps</small></span></li>
+      <li><span class="measure-text"><strong>Resting heart rate</strong><small>The latest one</small></span></li>
+    </ul>
+    <button type="button" class="text-button">Manage in Health Connect</button>
+  </div>
+</main>
