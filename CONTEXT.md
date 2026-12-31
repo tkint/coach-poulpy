@@ -115,6 +115,21 @@ _Avoid_: Subscription, assignment
 One workout an enrollment schedules on a date, with a status: planned, done, skipped or moved.
 _Avoid_: Appointment, slot
 
+**Target curve**:
+How a plan's target changes over its weeks: a base plus a raw value per week, a fixed step, a multiplier or a repeating cycle of percentages, with any week overridable (ADR 0037).
+
+**Benchmark**:
+A test a plan asks for first, whose dated result sets the base of the targets that name it; skipped by entering an estimate or choosing a level (ADR 0037).
+
+**Difficulty rating**:
+The answer a person gives after a session: one of five levels from very easy to very hard, or pain. Pain is never read as effort.
+
+**Adjustment**:
+A bounded change to later sessions of an enrollment made from difficulty ratings. It is stored on the enrollment, never in the plan, and the person can see and undo it.
+
+**Slack**:
+The weeks a plan may repeat or slip before its goal date is at risk; set by the plan's author.
+
 **Planned workout**:
 A workout a person put on a day themselves, outside any plan.
 _Avoid_: Scheduled session
